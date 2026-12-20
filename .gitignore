@@ -1,0 +1,27 @@
+# Virtual environment
+.venv/
+venv/
+
+# Secrets & local config
+.env
+.env.*
+
+# Databases & runtime artifacts
+*.sqlite
+*.sqlite3
+*.duckdb
+*.duckdb.wal
+data/
+logs/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / IDE
+.DS_Store
+Thumbs.db

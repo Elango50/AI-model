@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nifty 100 Intraday Trading Cockpit</title>
+  <style>
+    :root {
+      --bg: #080c13; --panel: #0f1623; --panel-2: #0c121d; --border: #1e293b;
+      --text: #e2e8f0; --muted: #8b9bb4; --green: #10b981; --red: #f43f5e;
+      --amber: #f59e0b; --cyan: #22d3ee; --violet: #a78bfa;
+      --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 12px; min-height: 100vh; }
+    .hidden { display: none !important; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .pos { color: var(--green); } .neg { color: var(--red); } .amb { color: var(--amber); } .muted { color: var(--muted); }
+
+    .stale-banner {
+      background: #991b1b; color: #fff; text-align: center; padding: 6px 10px;
+      font-weight: 800; letter-spacing: 0.06em; font-family: var(--mono); font-size: 12px;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 7px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .brand { font-weight: 800; letter-spacing: 0.07em; font-size: 13px; }
+    .chip {
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--panel-2); font-size: 10.5px; font-weight: 700; font-family: var(--mono); color: var(--muted);
+    }
+    .chip.ro { border-color: rgba(34,211,238,0.5); color: var(--cyan); }
+    .chip.bull { border-color: rgba(16,185,129,0.6); color: var(--green); background: rgba(16,185,129,0.1); }
+    .chip.bear { border-color: rgba(244,63,94,0.6); color: var(--red); background: rgba(244,63,94,0.1); }
+    .chip.phase-in { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.14); }
+    .chip.phase-lock { border-color: var(--red); color: #fff; background: var(--red); }
+    .btn {
+      padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);
+      background: #1b2537; color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { background: #26344d; }
+    .btn.buy { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.14); }
+    .btn.sell { border-color: var(--red); color: var(--red); background: rgba(244,63,94,0.14); }
+    .btn.warn { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.14); }
+    .btn.active { border-color: var(--cyan); color: var(--cyan); }
+
+    /* FY ITR-3 Tax & Discipline Ribbon */
+    .tax-strip {
+      display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 8px 14px;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .stat .lbl { font-size: 9.5px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .stat .val { font-size: 13px; font-weight: 700; font-family: var(--mono); }
+
+    .wrap { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; padding: 7px 12px;
+      background: var(--panel-2); border-bottom: 1px solid var(--border); font-weight: 700; font-size: 11.5px;
+    }
+
+    /* Phase 1 Trade Cards */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 8px; padding: 10px; }
+    .tcard {
+      background: #0b111c; border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--green);
+    }
+    .tcard.sell { border-left-color: var(--red); }
+    .tc-top { display: flex; align-items: center; justify-content: space-between; }
+    .tc-sym { font-size: 15px; font-weight: 800; }
+    .pill { padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 700; font-family: var(--mono); }
+    .pill.buy { background: rgba(16,185,129,0.18); color: var(--green); }
+    .pill.sell { background: rgba(244,63,94,0.18); color: var(--red); }
+    .tc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; font-family: var(--mono); font-size: 11px; }
+    .tc-kv span.k { color: var(--muted); font-family: var(--font); font-size: 10.5px; }
+    .tc-chase { background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.28); padding: 4px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+
+    /* Phase 2 Single-Stock Focus Cockpit */
+    .p2-box { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .p2-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .p2-sym { font-size: 26px; font-weight: 800; letter-spacing: 0.04em; }
+    .p2-ltp { font-size: 24px; font-weight: 700; font-family: var(--mono); }
+    .p2-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .p2-trail {
+      background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.45);
+      color: #ddd6fe; padding: 8px 12px; border-radius: 6px; font-family: var(--mono); font-weight: 700;
+    }
+    .warn-stack { display: flex; flex-direction: column; gap: 6px; }
+    .alert-bar { padding: 8px 12px; border-radius: 5px; font-family: var(--mono); font-weight: 700; font-size: 12px; }
+    .alert-bar.red { background: rgba(244,63,94,0.2); border: 1px solid var(--red); color: #fecdd3; }
+    .alert-bar.amber { background: rgba(245,158,11,0.18); border: 1px solid var(--amber); color: #fde68a; }
+
+    /* State banners */
+    .state-banner { padding: 20px; text-align: center; font-size: 15px; font-weight: 700; font-family: var(--mono); }
+    .state-banner.cooldown { color: var(--amber); background: rgba(245,158,11,0.08); }
+    .state-banner.locked { color: #fecdd3; background: rgba(244,63,94,0.16); }
+
+    /* Tables */
+    .tbl-wrap { overflow: auto; max-height: 210px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; }
+    th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    td { padding: 4px 8px; border-bottom: 1px solid rgba(30,41,59,0.5); white-space: nowrap; }
+
+    /* Modal */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .modal-card { width: 390px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; color: var(--muted); font-size: 11px; }
+    .field input { padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); }
+
+    @media (max-width: 1100px) {
+      .tax-strip { grid-template-columns: repeat(4, 1fr); }
+      .p2-metrics { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="stale-banner hidden" id="staleBanner">⚠ FEED STALE (&gt;15s) — DO NOT CLICK ORDERS UNTIL RECONNECTED</div>
+
+  <header class="topbar">
+    <div class="row">
+      <span class="dot" id="connDot"></span>
+      <span class="brand">NIFTY 100 CO-PILOT</span>
+      <span class="chip ro" id="roChip">LIVE: DISARMED</span>
+      <span class="chip mono" id="clockChip">--:--:-- IST</span>
+      <span class="chip" id="niftyChip">NIFTY --</span>
+      <span class="chip" id="feedChip">MOCK</span>
+      <span class="chip" id="phaseChip">SCREENER</span>
+    </div>
+    <div class="row">
+      <button class="btn active" id="btnCapital">Capital: ₹1,00,000</button>
+      <button class="btn" id="btnSound">Chimes: ON</button>
+      <button class="btn" id="btnKotak">Kotak Login</button>
+      <a class="btn" href="/api/export/ledger.csv" download="itr3_speculative_ledger.csv">Export ITR-3 CSV</a>
+      <button class="btn warn" id="btnReset">Reset Day</button>
+    </div>
+  </header>
+
+  <!-- FY ITR-3 Tax & Discipline Ribbon -->
+  <section class="tax-strip">
+    <div class="stat"><span class="lbl">Today Trades</span><span class="val" id="sTrades">0 / 2</span></div>
+    <div class="stat"><span class="lbl">Today Net PnL</span><span class="val" id="sTodayPnl">₹0.00</span></div>
+    <div class="stat"><span class="lbl">FY Gross PnL</span><span class="val" id="sFyGross">₹0.00</span></div>
+    <div class="stat"><span class="lbl">Deductible Fees</span><span class="val muted" id="sFyChg">₹0.00</span></div>
+    <div class="stat"><span class="lbl">Est. 31.2% Tax</span><span class="val amb" id="sFyTax">₹0.00</span></div>
+    <div class="stat"><span class="lbl">Post-Tax In-Hand</span><span class="val" id="sFyPost">₹0.00</span></div>
+    <div class="stat"><span class="lbl">ITR-3 Turnover</span><span class="val" id="sFyTurn">₹0.00</span></div>
+    <div class="stat"><span class="lbl">Slip Drift (Act-Pred)</span><span class="val" id="sSlipDrift">₹0.00</span></div>
+  </section>
+
+  <main class="wrap">
+    <!-- COOLDOWN / LOCKED BANNERS -->
+    <div class="panel hidden" id="cooldownPanel">
+      <div class="state-banner cooldown" id="cooldownText">POST-TRADE COOLDOWN — Phase 1 re-enables in --:--</div>
+    </div>
+    <div class="panel hidden" id="lockedPanel">
+      <div class="state-banner locked" id="lockedText">LOCKED_FOR_DAY</div>
+    </div>
+
+    <!-- PHASE 1: SCREENER (Hidden completely when IN_TRADE!) -->
+    <section class="panel" id="phase1Panel">
+      <div class="panel-head">
+        <div class="row" style="gap:8px">
+          <span>PHASE 1 · TOP 5 APPROVED TRADE CARDS (Sticky 5m Lock · +5pt Hysteresis)</span>
+          <span class="chip" id="tbGateChip" style="font-size:10px">TB-ML: --</span>
+        </div>
+        <div class="row">
+          <span class="muted mono" id="p1Meta">Next re-rank: --s</span>
+          <button class="btn" id="btnRescan" title="Force immediate Top-5 re-selection">↻ Rescan</button>
+        </div>
+      </div>
+      <div class="cards-grid" id="cardsGrid"></div>
+    </section>
+
+    <!-- PHASE 2: SINGLE-STOCK FOCUS COCKPIT (Shown ONLY during IN_TRADE!) -->
+    <section class="panel hidden" id="phase2Panel">
+      <div class="panel-head">
+        <span>PHASE 2 · SINGLE-STOCK FOCUS COCKPIT (Other 49 stocks, ML &amp; LLM FROZEN)</span>
+        <span class="chip phase-in" id="p2ModeChip">PAPER</span>
+      </div>
+      <div class="p2-box">
+        <div class="p2-hero">
+          <div class="row">
+            <span class="p2-sym" id="p2Sym">--</span>
+            <span class="pill" id="p2Side">--</span>
+            <span class="chip mono" id="p2Qty">Qty 0</span>
+          </div>
+          <div class="row">
+            <span class="p2-ltp" id="p2Ltp">₹--</span>
+            <span class="chip mono" id="p2Held">0.0m held</span>
+          </div>
+        </div>
+
+        <div class="p2-metrics">
+          <div class="stat"><span class="lbl">Gross PnL</span><span class="val" id="p2Gross">₹0</span></div>
+          <div class="stat"><span class="lbl">Net Pre-Tax</span><span class="val" id="p2NetPre">₹0</span></div>
+          <div class="stat"><span class="lbl">Post-31.2% Tax</span><span class="val" id="p2NetPost">₹0</span></div>
+          <div class="stat"><span class="lbl">R-Multiple</span><span class="val" id="p2R">0.00R</span></div>
+          <div class="stat"><span class="lbl">SL / Risk ₹</span><span class="val" id="p2Sl">--</span></div>
+          <div class="stat"><span class="lbl">VWAP / Cost BE</span><span class="val" id="p2Vwap">--</span></div>
+        </div>
+
+        <div class="p2-trail" id="p2TrailPrompt">Trailing SL: --</div>
+        <div class="warn-stack" id="p2Warnings"></div>
+
+        <div class="row">
+          <button class="btn buy" id="btnConfirmSl">Confirm Hard SL Open</button>
+          <button class="btn active" id="btnApplyTrail">Trail SL to Prompt</button>
+          <button class="btn warn" id="btnPartialFill">Sim Partial Fill (unFldSz=10)</button>
+          <button class="btn warn" id="btnScaleIn">Sim Scale-In (+25 qty)</button>
+          <button class="btn sell" id="btnExitTrade">Exit Trade &amp; Log Ledger</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Passive Market Overview (hidden in Phase 2) -->
+    <section class="panel" id="passivePanel">
+      <div class="panel-head">
+        <span>PRE-MARKET BIAS (08:30 AM) · STOCKS IN PLAY &amp; WEEKLY POST-MORTEM</span>
+        <div class="row">
+          <button class="btn" id="btnGenBias">Build 08:30 Bias</button>
+          <button class="btn" id="btnRunBackfill">Sync DuckDB</button>
+          <button class="btn" id="btnRunReflect">Weekly Reflect</button>
+          <span class="muted mono" id="feedAgeMeta">age 0.0s</span>
+        </div>
+      </div>
+      <div class="tbl-wrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;max-height:220px">
+        <table>
+          <thead><tr><th>Sym</th><th>Bias</th><th class="num">Scr</th><th class="num">DNA d5%</th><th>Reason</th></tr></thead>
+          <tbody id="biasBody"></tbody>
+        </table>
+        <table>
+          <thead><tr><th>Period</th><th class="num">Trd</th><th class="num">Drift</th><th>Post-Mortem Lesson</th></tr></thead>
+          <tbody id="lessonsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Dual-Head Triple-Barrier AI/ML Diagnostics -->
+    <section class="panel" id="tbMlPanel">
+      <div class="panel-head">
+        <span>DUAL-HEAD TRIPLE-BARRIER AI/ML (Purged Walk-Forward · Honest Post-Cost Validation)</span>
+        <div class="row">
+          <span class="muted mono" id="tbMlMeta">--</span>
+          <button class="btn" id="btnRetrainTb">↻ Retrain Dual-Head ML</button>
+        </div>
+      </div>
+      <div id="tbMlBody" style="padding:8px 12px;font-size:11px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+    </section>
+
+    <!-- ITR-3 Speculative Ledger -->
+    <section class="panel">
+      <div class="panel-head">
+        <span>ITR-3 SPECULATIVE LEDGER (SQLite Persistent · 31.2% Slab · Deductible Charges)</span>
+        <span class="muted mono" id="ledgerMeta">0 trades</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>FY</th><th>Date</th><th>Sym</th><th>Side</th><th class="num">Qty</th>
+              <th class="num">Entry</th><th class="num">Exit</th><th class="num">Gross</th>
+              <th class="num">Charges</th><th class="num">Pre-Tax</th><th class="num">Tax 31.2%</th>
+              <th class="num">In-Hand</th><th class="num">Turnover</th><th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal hidden" id="capitalModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Trading Capital</h3>
+        <button class="btn" id="btnCloseCapital">&times;</button>
+      </div>
+      <p class="muted" style="margin-top:8px">Change starting capital. Limits below recalculate before sizing the next trade.</p>
+      <label class="field">Capital (INR)
+        <input type="number" id="capitalInput" min="1000" max="100000000" step="1000" inputmode="decimal" />
+      </label>
+      <div class="stat" style="margin:8px 0">
+        <span class="lbl">Maximum notional (2× capital)</span>
+        <span class="val" id="capitalNotional">₹2,00,000</span>
+        <span class="muted" id="capitalRisk">Max net risk per trade remains ₹1,000</span>
+      </div>
+      <p class="muted" id="capitalMsg" role="status" style="min-height:16px"></p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn" id="btnCancelCapital">Cancel</button>
+        <button class="btn buy" id="btnSaveCapital">Save Capital</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kotak Neo connection and live-order arming -->
+  <div class="modal hidden" id="kotakModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Kotak Neo Connection</h3>
+        <button class="btn" id="btnCloseModal">&times;</button>
+      </div>
+      <p class="muted" id="kotakInfo" style="margin-top:6px">Checking .env presence...</p>
+      <label class="field">6-digit TOTP (leave blank if KOTAK_TOTP_SECRET is set)
+        <input type="password" id="kotakTotp" maxlength="6" placeholder="123456" />
+      </label>
+      <div class="row">
+        <button class="btn buy" id="btnKotakConnect">Connect Kotak</button>
+        <button class="btn warn" id="btnKotakDisconnect">Disconnect (MOCK)</button>
+      </div>
+      <div class="mono" id="kotakMsg" style="margin-top:8px;font-size:11px;color:var(--cyan)"></div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0" />
+      <label class="field">LIVE Order Arming Gate (disarmed on every launch)
+        <input type="text" id="liveArmPhrase" placeholder="Type ENABLE_LIVE_ORDERS" />
+      </label>
+      <div class="row">
+        <button class="btn sell" id="btnArmLive">ARM LIVE ORDERS</button>
+        <button class="btn" id="btnDisarmLive">Disarm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let soundOn = true;
+    let lastChimeSeq = 0;
+    let activeSlConfirmed = false;
+    let lastTrailTarget = 0;
+
+    const fmt = (v) => {
+      const n = Number(v || 0);
+      return `${n < 0 ? "-" : ""}₹${Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    };
+    const cls = (v) => (Number(v) >= 0 ? "pos" : "neg");
+
+    function playChime(kind) {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = kind === "EXIT_ALARM" ? 880 : kind === "SL_MISSING" ? 320 : 620;
+        o.type = kind === "SL_MISSING" ? "square" : "sine";
+        g.gain.setValueAtTime(0.08, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        o.start(); o.stop(ctx.currentTime + 0.36);
+      } catch (_) {}
+    }
+
+    async function api(url, method = "POST", body = null) {
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body) opts.body = JSON.stringify(body);
+      const r = await fetch(url, opts);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+      return d;
+    }
+
+    function render(s) {
+      if (s.chime && s.chime.seq > lastChimeSeq) {
+        if (lastChimeSeq > 0) playChime(s.chime.kind);
+        lastChimeSeq = s.chime.seq;
+      }
+
+      const banner = $("staleBanner");
+      if (s.feed_stale) {
+        banner.textContent = "⚠ FEED STALE (>15s) — DO NOT CLICK ORDERS UNTIL RECONNECTED";
+        banner.style.background = "#991b1b";
+        banner.classList.remove("hidden");
+      } else if (s.market_closed_idle) {
+        const src = String(s.candle_source || "");
+        const prevTag = src.startsWith("DUCKDB_LAST_SESSION:")
+          ? ` · Previewing real ${src.split(":")[1]} close (orders blocked)`
+          : "";
+        banner.textContent = `● KOTAK CONNECTED (${s.clock.phase}) — Market closed; live SFeed ticks resume Mon 09:15 IST${prevTag}`;
+        banner.style.background = "#1e3a5f";
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+      $("clockChip").textContent = `${s.clock.ist_time} IST · ${s.clock.phase}`;
+      const nf = s.nifty || {};
+      $("niftyChip").textContent = nf.ltp > 0
+        ? `NIFTY ${nf.ltp} (${nf.regime || "--"})`
+        : (nf.source === "BREADTH_PROXY"
+          ? `NIFTY Breadth ${nf.breadth_pct}% (${nf.regime || "--"})`
+          : `NIFTY -- (${nf.regime || "--"})`);
+      $("niftyChip").className = `chip ${nf.regime === "BULL" ? "bull" : nf.regime === "BEAR" ? "bear" : ""}`;
+      $("feedChip").textContent = s.feed_mode;
+      const cap = s.capital || {};
+      $("btnCapital").textContent = `Capital: ${fmt(cap.capital || 100000)}`;
+      $("btnCapital").disabled = s.phase === "IN_TRADE";
+      $("btnCapital").title = s.phase === "IN_TRADE"
+        ? "Close the open position before changing capital"
+        : "Adjust capital and recalculate notional sizing";
+      const roEl = $("roChip");
+      roEl.textContent = s.live_orders_armed ? "LIVE: ARMED" : "LIVE: DISARMED";
+      roEl.className = `chip ${s.live_orders_armed ? "phase-lock" : "ro"}`;
+      $("feedAgeMeta").textContent = `age ${s.feed_age_s}s`;
+
+      const ph = $("phaseChip");
+      ph.textContent = s.phase;
+      ph.className = `chip ${s.phase === "IN_TRADE" ? "phase-in" : s.phase === "LOCKED_FOR_DAY" ? "phase-lock" : "bull"}`;
+
+      // FY Tax Ribbon
+      const fy = s.fy_tax || {};
+      $("sTrades").textContent = `${s.trades_today} / ${s.max_trades_day}`;
+      $("sTodayPnl").textContent = fmt(s.realized_net_pnl);
+      $("sTodayPnl").className = `val ${cls(s.realized_net_pnl)}`;
+      $("sFyGross").textContent = fmt(fy.gross_pnl);
+      $("sFyGross").className = `val ${cls(fy.gross_pnl)}`;
+      $("sFyChg").textContent = fmt(fy.deductible_charges);
+      $("sFyTax").textContent = fmt(fy.est_tax_31_2);
+      $("sFyPost").textContent = fmt(fy.net_post_tax_pnl);
+      $("sFyPost").className = `val ${cls(fy.net_post_tax_pnl)}`;
+      $("sFyTurn").textContent = fmt(fy.abs_turnover);
+      $("sSlipDrift").textContent = fmt(fy.slippage_drift);
+
+      // Kotak modal info (booleans only)
+      const kc = s.kotak_creds || {};
+      $("kotakInfo").textContent = kc.configured
+        ? `Credentials present in .env (env=${kc.environment}, auto_totp=${kc.auto_totp_available ? "yes" : "manual"})`
+        : `Missing in .env: ${(kc.missing || []).join(", ")}`;
+
+      // Toggle Phase views strictly!
+      const inTrade = s.phase === "IN_TRADE" && s.active_position;
+      $("phase1Panel").classList.toggle("hidden", inTrade);
+      $("passivePanel").classList.toggle("hidden", inTrade);
+      $("phase2Panel").classList.toggle("hidden", !inTrade);
+
+      $("cooldownPanel").classList.toggle("hidden", s.phase !== "COOLDOWN");
+      if (s.phase === "COOLDOWN") {
+        const mm = Math.floor(s.cooldown_left_s / 60);
+        const ss = String(s.cooldown_left_s % 60).padStart(2, "0");
+        $("cooldownText").textContent = `POST-TRADE COOLDOWN — Phase 1 re-enables in ${mm}:${ss}`;
+      }
+      $("lockedPanel").classList.toggle("hidden", s.phase !== "LOCKED_FOR_DAY");
+      if (s.phase === "LOCKED_FOR_DAY") {
+        $("lockedText").textContent = `LOCKED_FOR_DAY — ${s.locked_reason}`;
+      }
+
+      if (inTrade) {
+        const p = s.active_position;
+        activeSlConfirmed = !!p.hard_sl_open;
+        lastTrailTarget = Number(p.active_trailing_sl || p.sl_price || 0);
+        $("p2Sym").textContent = p.symbol;
+        $("p2Side").textContent = p.side;
+        $("p2Side").className = `pill ${p.side === "BUY" ? "buy" : "sell"}`;
+        $("p2Qty").textContent = `Qty ${p.qty}`;
+        $("p2ModeChip").textContent = p.mode;
+        $("p2Ltp").textContent = `₹${Number(p.ltp).toFixed(2)}`;
+        $("p2Held").textContent = `${Number(p.held_minutes).toFixed(1)}m held`;
+        $("p2Gross").textContent = fmt(p.gross_pnl); $("p2Gross").className = `val ${cls(p.gross_pnl)}`;
+        $("p2NetPre").textContent = fmt(p.net_pre_tax_pnl); $("p2NetPre").className = `val ${cls(p.net_pre_tax_pnl)}`;
+        $("p2NetPost").textContent = fmt(p.net_post_tax_pnl); $("p2NetPost").className = `val ${cls(p.net_post_tax_pnl)}`;
+        $("p2R").textContent = `${p.r_multiple >= 0 ? "+" : ""}${Number(p.r_multiple).toFixed(2)}R`; $("p2R").className = `val ${cls(p.r_multiple)}`;
+        $("p2Sl").textContent = `₹${p.sl_price} / ₹${Number(p.sl_risk_inr).toFixed(0)}`;
+        $("p2Vwap").textContent = `₹${p.vwap} / ₹${p.cost_adjusted_be}`;
+        $("p2TrailPrompt").textContent = `Trailing SL: ${p.trailing_sl_prompt} (Active: ₹${p.active_trailing_sl})`;
+        $("btnConfirmSl").textContent = p.hard_sl_open ? "Hard SL Confirmed ✓" : "Confirm Hard SL Open";
+        $("p2Warnings").innerHTML = (p.warnings || [])
+          .map((w) => `<div class="alert-bar ${w.level}">${w.text}</div>`)
+          .join("");
+      } else {
+        // Phase 1 Trade Cards
+        const cards = s.trade_cards || [];
+        const remS = Number(s.cards_next_scan_s || 0);
+        const mm5 = Math.floor(remS / 60);
+        const ss5 = String(remS % 60).padStart(2, "0");
+        const src = String(s.candle_source || "");
+        if (s.market_closed_idle && src.startsWith("DUCKDB_LAST_SESSION:")) {
+          $("p1Meta").textContent = `Market closed · real ${src.split(":")[1]} close preview`;
+        } else if (s.market_closed_idle) {
+          $("p1Meta").textContent = `Market closed · awaiting Mon 09:15 IST ticks`;
+        } else {
+          $("p1Meta").textContent = `Locked to 5m close · next re-rank ${mm5}:${ss5}`;
+        }
+        const tbSt = (s.ai_status && s.ai_status.tb_ml) || {};
+        const tbChip = $("tbGateChip");
+        if (tbChip) {
+          if (tbSt.loaded) {
+            const pStat = tbSt.promotion_status || "RESEARCH_ONLY";
+            tbChip.textContent = `TB-ML: ${pStat} (AUC ${tbSt.oos_auc ?? "--"})`;
+            tbChip.className = `chip ${pStat === "PASS" ? "bull" : "ro"}`;
+          } else {
+            tbChip.textContent = "TB-ML: NOT LOADED";
+            tbChip.className = "chip";
+          }
+        }
+        $("cardsGrid").innerHTML = cards.length
+          ? cards.map((c) => {
+            const liveTxt = c.live_ltp ? `LTP ₹${Number(c.live_ltp).toFixed(2)}` : "";
+            const chaseCls = c.chase_exceeded ? "style='background:rgba(244,63,94,0.18);border-color:var(--red);color:#fecdd3'" : "";
+            const chaseTag = c.chase_exceeded ? " ⚠ PAST CHASE" : "";
+            const pinLbl = c.pinned ? "Pinned" : "Pin";
+            const pinCls = c.pinned ? "btn active" : "btn";
+            const conf = c.tb_confidence || "LOW";
+            const confStyle = conf === "HIGH"
+              ? "background:rgba(16,185,129,0.2);color:#6ee7b7"
+              : (conf === "VETO" ? "background:rgba(244,63,94,0.22);color:#fda4af" : "background:rgba(245,158,11,0.18);color:#fde68a");
+            const tbProbTxt = c.tb_prob != null ? `${Math.round(c.tb_prob * 100)}%` : "·";
+            const tbErTxt = c.tb_er != null ? `${c.tb_er >= 0 ? "+" : ""}${Number(c.tb_er).toFixed(2)}R` : "·";
+            const aiExitTxt = (c.tb_sl_price && c.tb_tp_price)
+              ? `₹${c.tb_sl_price} / ₹${c.tb_tp_price}`
+              : "·";
+            return `
+            <div class="tcard ${c.side === "SELL" ? "sell" : ""}" style="${c.pinned ? "border-color:var(--cyan)" : ""}">
+              <div class="tc-top">
+                <span class="tc-sym">${c.symbol}</span>
+                <div class="row" style="gap:4px">
+                  <button class="${pinCls}" style="padding:1px 6px;font-size:9.5px" onclick="window._togglePin('${c.symbol}')" title="Pin card across 5m closes">${pinLbl}</button>
+                  <span class="pill ${c.side === "BUY" ? "buy" : "sell"}">${c.side} · ${c.score}</span>
+                </div>
+              </div>
+              <div class="row" style="justify-content:space-between;font-size:10px">
+                <span class="muted">${c.setup} · RVOL ${c.rvol}x · ${liveTxt}</span>
+                <span class="pill" style="${confStyle}" title="${c.tb_reason || ""}">AI: ${conf}</span>
+              </div>
+              <div class="tc-chase" ${chaseCls}>Max Chase: ₹${c.max_chase_price.toFixed(2)}${chaseTag} (Lim ₹${c.entry_price.toFixed(2)})</div>
+              <div class="tc-kv">
+                <span class="k">Qty / Notional</span><span style="text-align:right">${c.qty} / ₹${Math.round(c.notional).toLocaleString("en-IN")}</span>
+                <span class="k">SL / Target (Rule)</span><span style="text-align:right">₹${c.sl_price} / ₹${c.target_price}</span>
+                <span class="k">AI Exit (SL / TP)</span><span style="text-align:right;color:#c4b5fd">${aiExitTxt}</span>
+                <span class="k">TB P(win) / E[R]</span><span style="text-align:right">${tbProbTxt} / ${tbErTxt}</span>
+                <span class="k">Net Risk (incl. fees)</span><span class="neg" style="text-align:right">₹${c.net_loss_at_sl.toFixed(0)}</span>
+                <span class="k">Est Fees / Friction</span><span style="text-align:right">₹${c.total_friction_at_tp.toFixed(0)} (${c.friction_to_gross_pct}%)</span>
+                <span class="k">Pre-Tax Net R:R</span><span class="pos" style="text-align:right">${c.net_pre_tax_rr}:1</span>
+                <span class="k">Post-31.2% Tax R:R</span><span class="pos" style="text-align:right">${c.net_post_tax_rr}:1</span>
+                <span class="k">Twin WR / Bias</span><span style="text-align:right">${c.twin_win_rate_pct ?? 50}% (${c.twins_found ?? 0}) · ${c.premarket_bias || "NEUTRAL"}</span>
+                <span class="k">LGBM / ML%</span><span style="text-align:right">${c.ranker_prob != null ? Math.round(c.ranker_prob * 100) + "%" : "·"} / ${c.ml_prob != null ? Math.round(c.ml_prob * 100) + "%" : "·"}</span>
+                <span class="k">P10 / P90 Band</span><span style="text-align:right">₹${c.p10_price ?? "-"} / ₹${c.p90_price ?? "-"}</span>
+              </div>
+              <div class="row">
+                <button class="btn ${c.side === "BUY" ? "buy" : "sell"}" style="flex:1" onclick="window._paperEnter('${c.symbol}','${c.side}',${c.sl_price},${c.target_price})">Paper (Rule)</button>
+                ${(c.tb_sl_price && c.tb_tp_price) ? `<button class="btn" onclick="window._paperEnter('${c.symbol}','${c.side}',${c.tb_sl_price},${c.tb_tp_price})" title="Paper trade using AI MFE/MAE dynamic SL & TP">AI Exit</button>` : ""}
+                <button class="btn warn" onclick="window._liveEnter('${c.symbol}','${c.side}',${c.sl_price},${c.target_price})" ${s.live_orders_armed ? "" : "title='Arm LIVE in Kotak modal first'"}>LIVE</button>
+              </div>
+            </div>`;
+          }).join("")
+          : `<div class="muted" style="padding:12px">No setups currently pass the strict ₹1,000 cap / ≥2.2:1 Net R:R / ≤12% friction gate.</div>`;
+
+        const sip = (s.premarket && s.premarket.stocks_in_play) || [];
+        $("biasBody").innerHTML = sip.length
+          ? sip.map((b) => `<tr><td><strong>${b.symbol}</strong></td><td><span class="pill ${b.bias === "LONG" ? "buy" : b.bias === "SHORT" ? "sell" : ""}">${b.bias}</span></td><td class="num">${Number(b.score).toFixed(1)}</td><td class="num">${Number(b.dna_drift_d5).toFixed(2)}%</td><td class="muted">${b.reason}</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">Click Build 08:30 Bias to rank Stocks in Play.</td></tr>`;
+
+        const lss = s.lessons || [];
+        $("lessonsBody").innerHTML = lss.length
+          ? lss.map((l) => `<tr><td>${l.period_label}</td><td class="num">${l.trades_analyzed}</td><td class="num">₹${Number(l.avg_slippage_drift).toFixed(1)}</td><td class="muted">${l.summary}</td></tr>`).join("")
+          : `<tr><td colspan="4" class="muted">No weekly post-mortem lessons yet.</td></tr>`;
+      }
+
+      // Dual-Head AI/ML Diagnostics
+      const tbInfo = (s.ai_status && s.ai_status.tb_ml) || {};
+      const tbBody = $("tbMlBody");
+      const tbMeta = $("tbMlMeta");
+      if (tbBody && tbMeta) {
+        if (tbInfo.loaded) {
+          const uf = tbInfo.unfiltered_oos || {};
+          const bf = tbInfo.best_filtered_oos || {};
+          const t20 = tbInfo.top20_er_oos || {};
+          const bc = tbInfo.barrier_counts || {};
+          const feats = (tbInfo.top_features || []).map(([k, v]) => `${k}: ${v}%`).join(" · ");
+          tbMeta.textContent = `${tbInfo.setup_mode || "EVENT"} · ${tbInfo.samples || 0} setups · ${tbInfo.sessions || 0} sessions · ${tbInfo.promotion_status || "RESEARCH_ONLY"}`;
+          tbBody.innerHTML = `
+            <div class="stat"><span class="lbl">Unfiltered OOS</span><span class="val ${uf.pf >= 1.0 ? "pos" : "neg"}">PF ${uf.pf ?? "--"} · ${uf.exp_r >= 0 ? "+" : ""}${uf.exp_r ?? "--"}R</span><span class="muted">n=${uf.trades ?? 0} · DD ${uf.max_dd_r ?? "--"}R</span></div>
+            <div class="stat"><span class="lbl">AI-Filtered OOS (thr ${tbInfo.best_filtered_threshold ?? "--"})</span><span class="val ${bf.pf >= 1.15 ? "pos" : "amb"}">PF ${bf.pf ?? "--"} · ${bf.exp_r >= 0 ? "+" : ""}${bf.exp_r ?? "--"}R</span><span class="muted">n=${bf.trades ?? 0} · WR ${bf.win_rate ?? "--"}% · DD ${bf.max_dd_r ?? "--"}R</span></div>
+            <div class="stat"><span class="lbl">Top-20% E[R] / AUC</span><span class="val">PF ${t20.pf ?? "--"} · AUC ${tbInfo.oos_auc ?? "--"}</span><span class="muted">MFE corr ${tbInfo.mfe_pred_corr ?? "--"} · Brier ${tbInfo.oos_brier ?? "--"}</span></div>
+            <div class="stat"><span class="lbl">Barriers &amp; Drivers</span><span class="muted" style="font-size:10px">TP=${bc.TP || 0} · SL=${bc.SL || 0} · EOD=${bc.HARD_FLAT || 0} · T=${bc.TIME || 0}</span><span class="muted" style="font-size:9.5px">${feats || "--"}</span></div>`;
+        } else {
+          tbMeta.textContent = "Not trained";
+          tbBody.innerHTML = `<div class="muted">Click Retrain Dual-Head ML to train on data/market_data.duckdb.</div>`;
+        }
+      }
+
+      // Ledger
+      const led = s.ledger || [];
+      $("ledgerMeta").textContent = `${led.length} trades`;
+      $("ledgerBody").innerHTML = led.length
+        ? led.map((t) => `<tr>
+            <td>${t.fy_label}</td><td>${t.trade_date}</td><td><strong>${t.symbol}</strong></td>
+            <td><span class="pill ${t.side === "BUY" ? "buy" : "sell"}">${t.side}</span></td>
+            <td class="num">${t.qty}</td><td class="num">${t.actual_entry.toFixed(2)}</td>
+            <td class="num">${t.actual_exit.toFixed(2)}</td>
+            <td class="num ${cls(t.gross_pnl)}">${fmt(t.gross_pnl)}</td>
+            <td class="num muted">${fmt(t.deductible_charges)}</td>
+            <td class="num ${cls(t.net_pre_tax_pnl)}">${fmt(t.net_pre_tax_pnl)}</td>
+            <td class="num amb">${fmt(t.est_tax_31_2)}</td>
+            <td class="num ${cls(t.net_post_tax_pnl)}">${fmt(t.net_post_tax_pnl)}</td>
+            <td class="num">${fmt(t.abs_turnover)}</td><td class="muted">${t.exit_reason}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="14" class="muted">No closed trades recorded in SQLite speculative_ledger yet.</td></tr>`;
+    }
+
+    window._togglePin = async (symbol) => {
+      try { await api(`/api/screener/pin/${encodeURIComponent(symbol)}`, "POST"); }
+      catch (e) { alert(e.message); }
+    };
+    window._paperEnter = async (symbol, side, sl_price, target_price) => {
+      try { await api("/api/paper/enter", "POST", { symbol, side, sl_price, target_price }); }
+      catch (e) { alert(e.message); }
+    };
+    window._liveEnter = async (symbol, side, sl_price, target_price) => {
+      try { await api("/api/order/live_enter", "POST", { symbol, side, sl_price, target_price }); }
+      catch (e) { alert(e.message); }
+    };
+
+    $("btnConfirmSl").addEventListener("click", () => api("/api/position/hard_sl", "POST", { confirmed: !activeSlConfirmed }));
+    $("btnApplyTrail").addEventListener("click", async () => {
+      if (lastTrailTarget > 0) {
+        try { await api("/api/position/trail_sl", "POST", { trigger: lastTrailTarget }); }
+        catch (e) { alert(e.message); }
+      }
+    });
+    $("btnPartialFill").addEventListener("click", () => api("/api/position/partial_fill", "POST", { unfld_sz: 10 }));
+    $("btnScaleIn").addEventListener("click", () => api("/api/position/scale", "POST", { extra_qty: 25 }));
+    $("btnExitTrade").addEventListener("click", () => api("/api/position/live_exit", "POST"));
+    $("btnGenBias").addEventListener("click", () => api("/api/premarket/generate", "POST", {}));
+    $("btnRunBackfill").addEventListener("click", () => api("/api/market/backfill", "POST"));
+    $("btnRunReflect").addEventListener("click", () => api("/api/reflector/weekly", "POST"));
+    $("btnRetrainTb").addEventListener("click", async () => {
+      const btn = $("btnRetrainTb");
+      btn.disabled = true;
+      btn.textContent = "Training...";
+      try {
+        const r = await api("/api/ml/triple_barrier/train", "POST");
+        $("tbMlMeta").textContent = `Done: ${r.promotion_status} · PF ${r.best_filtered_oos.pf} · AUC ${r.oos_auc}`;
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻ Retrain Dual-Head ML";
+      }
+    });
+    $("btnArmLive").addEventListener("click", async () => {
+      try {
+        const r = await api("/api/live/arm", "POST", { confirm_phrase: $("liveArmPhrase").value.trim() });
+        $("kotakMsg").textContent = r.message;
+      } catch (e) { $("kotakMsg").textContent = `Blocked: ${e.message}`; }
+    });
+    $("btnDisarmLive").addEventListener("click", async () => {
+      await api("/api/live/disarm", "POST");
+      $("kotakMsg").textContent = "LIVE ordering disarmed.";
+    });
+    $("btnReset").addEventListener("click", () => api("/api/state/reset", "POST"));
+    $("btnRescan").addEventListener("click", () => api("/api/screener/rescan", "POST"));
+    function updateCapitalPreview() {
+      const amount = Number($("capitalInput").value || 0);
+      $("capitalNotional").textContent = fmt(amount * 2);
+      $("capitalRisk").textContent = `Max net risk per trade remains ₹1,000 (${amount > 0 ? (1000 / amount * 100).toFixed(2) : "0.00"}% of capital)`;
+    }
+    $("capitalInput").addEventListener("input", updateCapitalPreview);
+    $("btnCapital").addEventListener("click", async () => {
+      try {
+        const c = await api("/api/capital", "GET");
+        $("capitalInput").value = c.capital;
+        $("capitalMsg").textContent = "";
+        updateCapitalPreview();
+        $("capitalModal").classList.remove("hidden");
+      } catch (e) {
+        alert(`Could not load capital settings: ${e.message}`);
+      }
+    });
+    const closeCapital = () => $("capitalModal").classList.add("hidden");
+    $("btnCloseCapital").addEventListener("click", closeCapital);
+    $("btnCancelCapital").addEventListener("click", closeCapital);
+    $("btnSaveCapital").addEventListener("click", async () => {
+      const amount = Number($("capitalInput").value);
+      if (!Number.isFinite(amount) || amount < 1000 || amount > 100000000) {
+        $("capitalMsg").textContent = "Enter capital from ₹1,000 to ₹10,00,00,000.";
+        return;
+      }
+      $("btnSaveCapital").disabled = true;
+      $("capitalMsg").textContent = "Saving…";
+      try {
+        const c = await api("/api/capital", "PUT", { total_capital: amount });
+        $("capitalMsg").textContent = `Saved. Maximum notional: ${fmt(c.max_notional)}.`;
+        setTimeout(closeCapital, 900);
+      } catch (e) {
+        $("capitalMsg").textContent = e.message;
+      } finally {
+        $("btnSaveCapital").disabled = false;
+      }
+    });
+    $("btnSound").addEventListener("click", () => { soundOn = !soundOn; $("btnSound").textContent = `Chimes: ${soundOn ? "ON" : "OFF"}`; $("btnSound").classList.toggle("active", soundOn); });
+    $("btnKotak").addEventListener("click", () => $("kotakModal").classList.remove("hidden"));
+    $("btnCloseModal").addEventListener("click", () => $("kotakModal").classList.add("hidden"));
+    $("btnKotakConnect").addEventListener("click", async () => {
+      $("kotakMsg").textContent = "Connecting to Kotak...";
+      try {
+        const r = await api("/api/kotak/connect", "POST", { totp: $("kotakTotp").value.trim() || null });
+        $("kotakMsg").textContent = `Connected. ${r.mapped}/${r.universe_count} tokens; backfill=${r.backfilled}. Live orders remain disarmed until explicitly armed.`;
+        $("kotakTotp").value = "";
+      } catch (e) { $("kotakMsg").textContent = `Error: ${e.message}`; }
+    });
+    $("btnKotakDisconnect").addEventListener("click", async () => {
+      await api("/api/kotak/disconnect", "POST");
+      $("kotakMsg").textContent = "Disconnected (MOCK active).";
+    });
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/cockpit`);
+      ws.onopen = () => $("connDot").classList.remove("off");
+      ws.onmessage = (ev) => { try { render(JSON.parse(ev.data)); } catch (_) {} };
+      ws.onclose = () => { $("connDot").classList.add("off"); setTimeout(connectWS, 1500); };
+    }
+    connectWS();
+  </script>
+</body>
+</html>

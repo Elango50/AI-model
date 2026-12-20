@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+pydantic
+pyyaml
+numpy<3
+pandas<3
+duckdb
+python-dotenv
+pyotp
+requests>=2.31
+yfinance>=0.2.50
+lightgbm
+stumpy
+onnxruntime
+pytest>=8.0
+kotakneoapi==3.0.13

@@ -1,0 +1,80 @@
+# Nifty 50 Intraday Trading Cockpit - Non-Secret Runtime Configuration
+# Secrets (Kotak credentials, optional TOTP secret) belong ONLY in .env
+
+server:
+  host: "127.0.0.1"
+  port: 8000
+
+capital:
+  initial_capital: 100000.0      # INR paper/trading capital baseline
+  risk_per_trade_pct: 0.5        # % of capital risked per trade (entry -> SL)
+  max_daily_loss_pct: 2.0        # hard daily kill-switch threshold (% of capital)
+  max_positions: 5               # concurrent open positions
+  max_trades_per_day: 12
+  max_per_sector_side: 2         # correlation cap per sector & direction
+  max_leverage: 4.0              # MIS notional / capital cap
+  allow_min_qty: true            # allow 1 share for small accounts if within max_1share_risk_pct
+  max_1share_risk_pct: 3.0
+
+costs:
+  brokerage_per_order: 0.0       # Kotak Neo API brokerage (confirm on your plan)
+  stt_sell_pct: 0.025            # Intraday equity sell STT
+  exchange_txn_pct: 0.00297      # NSE cash txn charge
+  sebi_pct: 0.0001               # SEBI turnover fee
+  stamp_buy_pct: 0.003           # Stamp duty on buy
+  gst_pct: 18.0                  # GST on brokerage + txn + SEBI
+  slippage_bps_per_side: 2.0     # Paper fill slippage (bps per leg)
+  cost_gate_mult: 3.0            # Require 1R potential >= mult * round-trip cost
+
+session:
+  timezone: "Asia/Kolkata"
+  market_open: "09:15"
+  orb_end: "09:30"
+  earliest_entry: "09:20"
+  no_entry_after: "14:45"
+  square_off_at: "15:15"
+  market_close: "15:30"
+
+strategy:
+  bar_scan_interval_sec: 3.0
+  min_signal_score: 62.0
+  orb_breakout_enabled: true
+  vwap_pullback_enabled: true
+  momentum_enabled: true
+  allow_short: true
+  rr_target: 1.8                 # Default target in R-multiples
+  atr_stop_mult: 1.2
+  min_rvol: 1.15
+  auto_paper_default: false
+
+simulator:
+  tick_interval_ms: 450          # Simulation pulse interval
+  ticks_per_pulse: 10            # Symbols updated per pulse (cycles through all 50)
+  volatility_annual: 0.22
+  speed_minutes_per_sec: 0.0     # 0.0 = wall-clock; >0 compresses intraday time for offline testing
+
+execution:
+  live_trading_enabled: false    # Hard safety default: PAPER mode
+  live_confirm_phrase: "ENABLE_LIVE_ORDERS"
+  kotak_segment: "nse_cm"
+  kotak_product: "MIS"
+
+storage:
+  duckdb_path: "data/cockpit.duckdb"
+  log_file: "logs/cockpit.log"
+
+ollama:
+  enabled: true                  # Optional async EOD commentary only (never on live tick path)
+  base_url: "http://127.0.0.1:11434"
+  model: "qwen2.5:3b"
+  timeout_sec: 30.0
+  keep_alive: "0"
+
+ml:
+  mode: "shadow"                 # off | shadow (score & log only) | gate (veto below min_prob)
+  min_prob: 0.50                 # Probability threshold when mode == "gate"
+  models_dir: "models"
+  backfill_period: "60d"         # yfinance 5m historical window
+  min_samples: 60                # Minimum labeled setups required to train
+  walk_forward_folds: 4          # Expanding-window chronological OOS folds
+

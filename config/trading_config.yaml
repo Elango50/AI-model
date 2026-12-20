@@ -1,0 +1,59 @@
+# Active configuration for the gated Nifty 100 intraday trading cockpit.
+
+server:
+  host: "127.0.0.1"
+  port: 8000
+
+capital:
+  total_capital: 100000.0        # ₹1,00,000
+  max_leverage: 2.0              # 2.0x MIS => ₹2,00,000 max notional
+  max_risk_per_trade: 1000.0     # Hard ₹1,000 net loss cap (incl. ALL charges + slippage)
+  min_net_rr: 2.2                # Minimum Net Pre-Tax R:R
+  max_friction_pct: 12.0         # Auto-veto if fees eat >12% of expected gross profit
+  max_chase_atr_mult: 0.20       # Max Chase Price = Entry +/- 0.20 * ATR(14)
+  timeframe: "5m"                # Strictly 5m candles (no 1m scalping)
+
+charges:
+  brokerage_pct: 0.05            # Lower of 0.05% or ₹10 per executed order (each leg)
+  brokerage_cap_inr: 10.0
+  stt_sell_pct: 0.025            # STT on SELL leg only
+  nse_txn_ipft_pct: 0.00307      # NSE Txn + IPFT on BOTH legs
+  sebi_pct: 0.0001               # SEBI ₹10/Cr on BOTH legs
+  stamp_buy_pct: 0.003           # Stamp duty on BUY leg only
+  gst_pct: 18.0                  # GST on (Brokerage + NSE Txn + SEBI)
+  slippage_pct_per_leg: 0.03     # Modeled slippage 0.03% per leg
+
+tax:
+  effective_rate_pct: 31.2       # Speculative business income / ITR-3 (30% + 4% cess)
+  deduct_charges: true           # Brokerage/STT/txn/stamp/GST deductible
+
+discipline:
+  max_open_positions: 1          # 1 stock at a time
+  max_trades_per_day: 2          # Hard daily trade cap
+  daily_loss_lock_inr: -1500.0   # Daily realized net loss hard lock (LOCKED_FOR_DAY)
+  cooldown_minutes: 12           # Post-trade cooldown before Phase 1 re-enables
+  stagnation_minutes: 60         # Anti-zombie warning if held >= 60m without +0.5R
+  stagnation_min_r: 0.50
+  partial_fill_warn_sec: 60      # Amber alert if unFldSz > 0 persists > 60s
+  feed_stale_sec: 15             # Red feed-stale banner threshold
+
+session_ist:
+  timezone: "Asia/Kolkata"
+  market_open: "09:15"
+  screener_start: "09:25"        # No Phase 1 alerts before 09:25 IST
+  screener_end: "14:15"          # No new entries after 14:15 IST
+  exit_alarm: "14:55"            # Audible exit alarm
+  hard_flat: "15:00"             # Hard flat target (ahead of Kotak 15:05 MIS square-off)
+  market_close: "15:30"
+
+storage:
+  sqlite_path: "data/cockpit_state.sqlite"
+  duckdb_path: "data/market_data.duckdb"
+  log_file: "logs/copilot.log"
+
+ollama:
+  enabled: false                 # Optional qwen3:4b checklist veto
+  base_url: "http://127.0.0.1:11434"
+  model: "qwen3:4b"
+  keep_alive: "2m"
+  timeout_sec: 30.0

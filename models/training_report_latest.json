@@ -1,0 +1,136 @@
+{
+  "ran_at_ist": "2026-12-20T12:55:57.543250084+05:30",
+  "backfill_5m": {
+    "rows": 221146,
+    "symbols": 50,
+    "sessions": 60,
+    "first_date": "2026-09-22",
+    "last_date": "2026-12-18"
+  },
+  "premarket_count": 12,
+  "meta_filter": {
+    "model_name": "logreg",
+    "oof_samples": 5784,
+    "oos_auc": 0.517,
+    "oos_brier": 0.237,
+    "unfiltered": {
+      "trades": 5784,
+      "win_rate": 38.0,
+      "pf": 0.68,
+      "exp_r": -0.205,
+      "total_r": -1183.38,
+      "max_dd_r": 1195.72
+    },
+    "filtered": {
+      "trades": 173,
+      "win_rate": 46.2,
+      "pf": 0.98,
+      "exp_r": -0.011,
+      "total_r": -1.84,
+      "max_dd_r": 30.18
+    },
+    "threshold": 0.5,
+    "by_setup": {
+      "MOMENTUM": {
+        "trades": 1346,
+        "win_rate": 37.8,
+        "pf": 0.69,
+        "exp_r": -0.207,
+        "total_r": -278.68,
+        "max_dd_r": 302.52
+      },
+      "ORB_BRK": {
+        "trades": 4194,
+        "win_rate": 41.7,
+        "pf": 0.82,
+        "exp_r": -0.108,
+        "total_r": -454.34,
+        "max_dd_r": 484.39
+      },
+      "VWAP_PULLBACK": {
+        "trades": 4929,
+        "win_rate": 37.4,
+        "pf": 0.65,
+        "exp_r": -0.228,
+        "total_r": -1123.27,
+        "max_dd_r": 1129.24
+      }
+    }
+  },
+  "lgbm_ranker": {
+    "ok": true,
+    "backend": "lightgbm_native",
+    "trained_at_ist": "2026-12-20T12:57:08.246250153+05:30",
+    "feature_cols": [
+      "rvol",
+      "ret3",
+      "ret6",
+      "vwap_dist",
+      "ema_spread_atr",
+      "rsi_aligned",
+      "atr_pct",
+      "orb_width_pct",
+      "gap_pct",
+      "minutes_from_open",
+      "breadth_aligned",
+      "stock_trend_aligned",
+      "nifty_trend_aligned"
+    ],
+    "lgbm_model_path": "D:\\AI-Model\\models\\friction_lgbm.txt",
+    "samples": 62807,
+    "sessions": 60,
+    "date_range": [
+      "2026-09-22",
+      "2026-12-18"
+    ],
+    "oof_samples": 34642,
+    "fold_aucs": [
+      0.515,
+      0.52,
+      0.507
+    ],
+    "oos_auc": 0.508,
+    "oos_brier": 0.22,
+    "oos_all_avg_net_ret_pct": -0.1108,
+    "oos_top20_avg_net_ret_pct": -0.1302,
+    "oos_top10_avg_net_ret_pct": -0.1362,
+    "feature_importance_pct": {
+      "breadth_aligned": 24.5,
+      "minutes_from_open": 18.0,
+      "atr_pct": 13.1,
+      "gap_pct": 7.9,
+      "rsi_aligned": 6.5,
+      "rvol": 5.3,
+      "orb_width_pct": 5.2,
+      "ret3": 4.7,
+      "ema_spread_atr": 4.3,
+      "vwap_dist": 3.5,
+      "ret6": 3.3,
+      "nifty_trend_aligned": 2.4,
+      "stock_trend_aligned": 1.2
+    }
+  },
+  "edge_lab_best": {
+    "preset_id": "ORB_HTF_SHORT",
+    "train": {
+      "trades": 344,
+      "win_rate": 52.9,
+      "pf": 1.55,
+      "exp_r": 0.234,
+      "total_r": 80.38,
+      "max_dd_r": 31.84,
+      "avg_cost_r": 0.06
+    },
+    "oos": {
+      "trades": 0,
+      "win_rate": 0.0,
+      "pf": 0.0,
+      "exp_r": 0.0,
+      "total_r": 0.0,
+      "max_dd_r": 0.0,
+      "avg_cost_r": 0.0
+    },
+    "verdict": "FAIL"
+  },
+  "elapsed_sec": 102.1
+}

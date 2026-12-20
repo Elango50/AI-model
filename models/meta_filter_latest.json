@@ -1,0 +1,60 @@
+{
+  "artifact_path": "D:\\AI-Model\\models\\meta_filter_20261220_1256.json",
+  "model_name": "logreg",
+  "trained_at_ist": "2026-12-20T12:56:56.996250153+05:30",
+  "samples": 10469,
+  "sessions": 60,
+  "date_range": [
+    "2026-09-22",
+    "2026-12-18"
+  ],
+  "metrics": {
+    "model_name": "logreg",
+    "oof_samples": 5784,
+    "oos_auc": 0.517,
+    "oos_brier": 0.237,
+    "unfiltered": {
+      "trades": 5784,
+      "win_rate": 38.0,
+      "pf": 0.68,
+      "exp_r": -0.205,
+      "total_r": -1183.38,
+      "max_dd_r": 1195.72
+    },
+    "filtered": {
+      "trades": 173,
+      "win_rate": 46.2,
+      "pf": 0.98,
+      "exp_r": -0.011,
+      "total_r": -1.84,
+      "max_dd_r": 30.18
+    },
+    "threshold": 0.5,
+    "by_setup": {
+      "MOMENTUM": {
+        "trades": 1346,
+        "win_rate": 37.8,
+        "pf": 0.69,
+        "exp_r": -0.207,
+        "total_r": -278.68,
+        "max_dd_r": 302.52
+      },
+      "ORB_BRK": {
+        "trades": 4194,
+        "win_rate": 41.7,
+        "pf": 0.82,
+        "exp_r": -0.108,
+        "total_r": -454.34,
+        "max_dd_r": 484.39
+      },
+      "VWAP_PULLBACK": {
+        "trades": 4929,
+        "win_rate": 37.4,
+        "pf": 0.65,
+        "exp_r": -0.228,
+        "total_r": -1123.27,
+        "max_dd_r": 1129.24
+      }
+    }
+  }
+}

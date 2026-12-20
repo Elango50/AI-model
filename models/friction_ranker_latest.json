@@ -1,0 +1,52 @@
+{
+  "backend": "lightgbm_native",
+  "trained_at_ist": "2026-12-20T12:57:08.246250153+05:30",
+  "feature_cols": [
+    "rvol",
+    "ret3",
+    "ret6",
+    "vwap_dist",
+    "ema_spread_atr",
+    "rsi_aligned",
+    "atr_pct",
+    "orb_width_pct",
+    "gap_pct",
+    "minutes_from_open",
+    "breadth_aligned",
+    "stock_trend_aligned",
+    "nifty_trend_aligned"
+  ],
+  "lgbm_model_path": "D:\\AI-Model\\models\\friction_lgbm.txt",
+  "samples": 62807,
+  "sessions": 60,
+  "date_range": [
+    "2026-09-22",
+    "2026-12-18"
+  ],
+  "oof_samples": 34642,
+  "fold_aucs": [
+    0.515,
+    0.52,
+    0.507
+  ],
+  "oos_auc": 0.508,
+  "oos_brier": 0.22,
+  "oos_all_avg_net_ret_pct": -0.1108,
+  "oos_top20_avg_net_ret_pct": -0.1302,
+  "oos_top10_avg_net_ret_pct": -0.1362,
+  "feature_importance_pct": {
+    "breadth_aligned": 24.5,
+    "minutes_from_open": 18.0,
+    "atr_pct": 13.1,
+    "gap_pct": 7.9,
+    "rsi_aligned": 6.5,
+    "rvol": 5.3,
+    "orb_width_pct": 5.2,
+    "ret3": 4.7,
+    "ema_spread_atr": 4.3,
+    "vwap_dist": 3.5,
+    "ret6": 3.3,
+    "nifty_trend_aligned": 2.4,
+    "stock_trend_aligned": 1.2
+  }
+}
