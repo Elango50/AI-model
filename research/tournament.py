@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from core.config import load_universe
+from .universe import swing_symbols
 from .backtest import equity_stats, portfolio_series, simulate_symbol, trade_stats
 from .costs import CostModel
 from .data import BENCH_NAME, EXTRAS, load_daily, refresh_daily, refresh_extras
@@ -25,7 +25,7 @@ REPORT = ROOT / "reports" / "swing_tournament.md"
 
 
 def run(years: int, refresh: bool, max_pos: int, notional: float) -> dict:
-    uni = [u.symbol for u in load_universe()]
+    uni = swing_symbols()
     if refresh:
         print("refreshing daily data:", refresh_daily(uni, years))
         print("refreshing global context:", refresh_extras(years))

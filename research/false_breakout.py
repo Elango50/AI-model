@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from core.config import load_universe
+from .universe import swing_symbols
 from .backtest import equity_stats, portfolio_series, simulate_symbol, trade_stats
 from .costs import CostModel
 from .data import BENCH_NAME, EXTRAS, load_daily
@@ -94,7 +94,7 @@ def _events_for_symbol(sym: str, f: pd.DataFrame, cost: CostModel) -> pd.DataFra
 
 
 def build_events(years: int | None = None) -> tuple[pd.DataFrame, pd.DatetimeIndex]:
-    uni = [u.symbol for u in load_universe()]
+    uni = swing_symbols()
     data = load_daily(uni)
     bench = data[BENCH_NAME]
     ctx = market_context(data)
@@ -187,10 +187,14 @@ def summarize(name: str, t: pd.DataFrame, cal: pd.DatetimeIndex, start: pd.Times
             "dsr": deflated_sharpe(d, n_trials, sr_var), "boot_p5_ret_pct": lo * 100, "boot_p95_ret_pct": hi * 100}
 
 
-def main() -> dict:
+def main(progress=None) -> dict:
+    say = progress or (lambda m: None)
+    say("building breakout events from 10y of daily bars…")
     ev, cal = build_events()
     print(f"{len(ev)} breakout events, base false-breakout rate {ev['false_bo'].mean():.1%}")
+    say(f"{len(ev)} events; training walk-forward model (one model per test year)…")
     oos, folds = walk_forward_ml(ev)
+    say("evaluating variants and registering challenger…")
     start = pd.Timestamp(f"{folds[0]['year']}-01-01")
     base = oos
     rules = oos[rule_filter(oos)]

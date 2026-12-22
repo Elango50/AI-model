@@ -57,3 +57,8 @@ ollama:
   model: "qwen3:4b"
   keep_alive: "2m"
   timeout_sec: 30.0
+
+# Symbols the SWING / research layer must ignore (the intraday cockpit universe in nifty100.yaml is untouched because
+# saved intraday models record their training universe).
+universe:
+  exclude: ["BSE"]

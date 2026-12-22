@@ -20,7 +20,7 @@ import pandas as pd
 import pytz
 import yaml
 
-from core.config import load_universe
+from research.universe import swing_universe
 from research.costs import CostModel
 from research.data import BENCH_NAME, EXTRAS, load_daily, refresh_recent
 from research.false_breakout import FEATURES, build_events, event_features
@@ -72,9 +72,11 @@ def _round_tick(x: float) -> float:
     return round(round(x / 0.05) * 0.05, 2)
 
 
-def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, store: Store | None = None) -> dict:
+def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, store: Store | None = None, progress=None) -> dict:
     store = store or Store()
-    uni = load_universe()
+    say = progress or (lambda m: None)
+    say("loading prices and market context…")
+    uni = swing_universe()
     sectors = {u.symbol: u.sector for u in uni}
     symbols = [u.symbol for u in uni]
     if refresh:
@@ -96,6 +98,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
                         "STAND ASIDE: NIFTY not in uptrend, no new longs")
 
     breadth = float(np.mean([float(f["close"].iloc[-1] > f["sma50"].iloc[-1]) for f in feats.values()]))
+    say("rebuilding breakout events for the false-breakout model…")
     ev, _ = build_events()
     done = ev[(ev["resolve_date"] <= asof) & (ev["resolve_date"] >= asof - pd.Timedelta(days=30))]
     recent_false = float(done["false_bo"].mean()) if len(done) >= 20 else float(ev["false_bo"].mean())
@@ -124,7 +127,9 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
     t = t.sort_values("score", ascending=False)
     cand = t.head(top_n)
 
+    say("fetching company context (results dates, headlines) for %d candidates…" % len(cand))
     cctx = fetch_context(cand["sym"].tolist()) if with_context else {}
+    say("scoring candidates and building trade plans…")
     cards, watch = [], []
     for _, row in cand.iterrows():
         s = row["sym"]

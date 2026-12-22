@@ -32,7 +32,7 @@ class SyncManager:
         if not self._lock.acquire(blocking=False):
             return False, "a sync is already running"
         plan = [s for s in self.steps if s[2](options)]
-        self._state = {"running": True, "started": datetime.now().isoformat(timespec="seconds"), "finished": None, "ok": None,
+        self._state = {"running": True, "current": 0, "started": datetime.now().isoformat(timespec="seconds"), "finished": None, "ok": None,
                        "options": options, "steps": [{"name": n, "status": "pending", "detail": "", "seconds": None} for n, _, _ in plan]}
         run = lambda: self._run(plan, options)  # noqa: E731
         if background:
@@ -47,9 +47,15 @@ class SyncManager:
             for i, (name, fn, _) in enumerate(plan):
                 st = self._state["steps"][i]
                 st["status"] = "running"
+                st["detail"] = "starting…"
                 t0 = time.monotonic()
+                self._state["current"] = i
+
+                def progress(msg: str, _st=st, _t0=t0) -> None:
+                    _st["detail"] = str(msg)[:300]
+                    _st["seconds"] = round(time.monotonic() - _t0, 1)
                 try:
-                    st["detail"] = str(fn(options))[:500]
+                    st["detail"] = str(fn({**options, "_progress": progress}))[:500]
                     st["status"] = "ok"
                 except Exception as e:  # isolate: later steps still run on whatever data exists
                     all_ok = False

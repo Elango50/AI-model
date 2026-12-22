@@ -14,135 +14,166 @@
       window.WebSocket.prototype = WS.prototype;
     })();
   </script>
-  <title>Nifty 100 Intraday Trading Cockpit</title>
+  <title>Nifty 100 Co-Pilot</title>
   <style>
     :root {
-      --bg: #080c13; --panel: #0f1623; --panel-2: #0c121d; --border: #1e293b;
-      --text: #e2e8f0; --muted: #8b9bb4; --green: #10b981; --red: #f43f5e;
-      --amber: #f59e0b; --cyan: #22d3ee; --violet: #a78bfa;
-      --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --bg: #0a0e16; --panel: #111827; --panel-2: #0d1420; --raise: #172033; --border: #202c3f; --border-2: #2b3a52;
+      --text: #e6eaf2; --muted: #8fa0b8; --green: #34d399; --red: #fb7185; --amber: #fbbf24; --cyan: #38bdf8; --violet: #a78bfa;
+      --green-bg: rgba(52,211,153,.12); --red-bg: rgba(251,113,133,.12); --amber-bg: rgba(251,191,36,.12); --cyan-bg: rgba(56,189,248,.12);
+      --r: 10px; --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.18);
+      --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+      --font: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 12px; min-height: 100vh; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; line-height: 1.45; min-height: 100vh; -webkit-font-smoothing: antialiased; }
     .hidden { display: none !important; }
-    .tabs { display: flex; gap: 4px; padding: 6px 14px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
-    .tab { padding: 6px 16px; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--panel-2);
-           color: var(--muted); font-weight: 700; font-size: 12px; cursor: pointer; letter-spacing: 0.05em; }
-    .tab.active { color: var(--cyan); background: var(--bg); border-color: var(--cyan); }
-    .banner { padding: 8px 12px; border-radius: 6px; font-weight: 600; margin-bottom: 4px; }
-    .banner.warn { background: rgba(245,158,11,0.12); border: 1px solid var(--amber); color: var(--amber); }
-    .banner.ok { background: rgba(16,185,129,0.1); border: 1px solid var(--green); color: var(--green); }
-    .banner.bad { background: rgba(244,63,94,0.1); border: 1px solid var(--red); color: var(--red); }
-    .swcard { border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; margin: 6px 12px; background: var(--panel-2); }
-    .swcard h4 { font-size: 13px; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .swgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 12px; margin: 6px 0; }
-    .swgrid span { display: block; font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     .pos { color: var(--green); } .neg { color: var(--red); } .amb { color: var(--amber); } .muted { color: var(--muted); }
+    button { font-family: inherit; } button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; } ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 5px; }
 
-    .stale-banner {
-      background: #991b1b; color: #fff; text-align: center; padding: 6px 10px;
-      font-weight: 800; letter-spacing: 0.06em; font-family: var(--mono); font-size: 12px;
-    }
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      padding: 7px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
-    }
-    .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
-    .brand { font-weight: 800; letter-spacing: 0.07em; font-size: 13px; }
-    .chip {
-      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
-      background: var(--panel-2); font-size: 10.5px; font-weight: 700; font-family: var(--mono); color: var(--muted);
-    }
-    .chip.ro { border-color: rgba(34,211,238,0.5); color: var(--cyan); }
-    .chip.bull { border-color: rgba(16,185,129,0.6); color: var(--green); background: rgba(16,185,129,0.1); }
-    .chip.bear { border-color: rgba(244,63,94,0.6); color: var(--red); background: rgba(244,63,94,0.1); }
-    .chip.phase-in { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.14); }
-    .chip.phase-lock { border-color: var(--red); color: #fff; background: var(--red); }
-    .btn {
-      padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);
-      background: #1b2537; color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none;
-    }
-    .btn:hover { background: #26344d; }
-    .btn.buy { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.14); }
-    .btn.sell { border-color: var(--red); color: var(--red); background: rgba(244,63,94,0.14); }
-    .btn.warn { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.14); }
-    .btn.active { border-color: var(--cyan); color: var(--cyan); }
+    /* ---------- shell ---------- */
+    .stale-banner { background: #7f1d1d; color: #fff; text-align: center; padding: 8px 12px; font-weight: 700; letter-spacing: .04em; font-size: 12.5px; }
+    .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+              padding: 10px 20px; background: rgba(17,24,39,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+    .dot.off { background: var(--red); box-shadow: 0 0 0 3px rgba(251,113,133,.18); }
+    .brand { font-weight: 800; letter-spacing: .06em; font-size: 14px; margin-right: 4px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
+            font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .chip.ro { border-color: rgba(56,189,248,.4); color: var(--cyan); background: var(--cyan-bg); }
+    .chip.bull { border-color: rgba(52,211,153,.45); color: var(--green); background: var(--green-bg); }
+    .chip.bear { border-color: rgba(251,113,133,.45); color: var(--red); background: var(--red-bg); }
+    .chip.warn { border-color: rgba(251,191,36,.45); color: var(--amber); background: var(--amber-bg); }
+    .chip.phase-in { border-color: rgba(251,191,36,.5); color: var(--amber); background: var(--amber-bg); }
+    .chip.phase-lock { border-color: var(--red); color: #fff; background: #be123c; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 13px; border-radius: 8px; border: 1px solid var(--border-2);
+           background: var(--raise); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s, transform .05s; }
+    .btn:hover { background: #1f2c45; border-color: #3a4d6b; } .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #04121d; } .btn.primary:hover { background: #7dd3fc; }
+    .btn.active { border-color: rgba(56,189,248,.5); color: var(--cyan); background: var(--cyan-bg); }
+    .btn.buy { border-color: rgba(52,211,153,.5); color: var(--green); background: var(--green-bg); }
+    .btn.sell { border-color: rgba(251,113,133,.5); color: var(--red); background: var(--red-bg); }
+    .btn.warn { border-color: rgba(251,191,36,.5); color: var(--amber); background: var(--amber-bg); }
+    .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); } .btn.ghost:hover { background: var(--raise); color: var(--text); }
+    .btn.sm { padding: 3px 9px; font-size: 11px; border-radius: 6px; }
 
-    /* FY ITR-3 Tax & Discipline Ribbon */
-    .tax-strip {
-      display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 8px 14px;
-    }
-    .stat {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px;
-      display: flex; flex-direction: column; gap: 2px;
-    }
-    .stat .lbl { font-size: 9.5px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-    .stat .val { font-size: 13px; font-weight: 700; font-family: var(--mono); }
+    .menu { position: relative; } .menu-pop { position: absolute; right: 0; top: calc(100% + 8px); min-width: 250px; background: var(--panel); border: 1px solid var(--border-2);
+            border-radius: var(--r); box-shadow: var(--shadow); padding: 8px; z-index: 40; display: flex; flex-direction: column; gap: 4px; }
+    .menu-pop .btn { justify-content: flex-start; width: 100%; } .menu-pop hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+    .opt { display: flex; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; } .opt:hover { background: var(--raise); }
+    .opt input { margin-top: 3px; accent-color: var(--cyan); } .opt b { display: block; font-size: 12.5px; } .opt small { color: var(--muted); font-size: 11px; }
 
-    .wrap { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
-    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
-    .panel-head {
-      display: flex; align-items: center; justify-content: space-between; padding: 7px 12px;
-      background: var(--panel-2); border-bottom: 1px solid var(--border); font-weight: 700; font-size: 11.5px;
-    }
+    .tabs { display: flex; gap: 4px; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .tab { position: relative; padding: 11px 16px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; letter-spacing: .03em; }
+    .tab:hover { color: var(--text); } .tab.active { color: var(--cyan); }
+    .tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--cyan); border-radius: 2px; }
+    .tab .count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--raise); font-size: 10.5px; color: var(--muted); }
 
-    /* Phase 1 Trade Cards */
-    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 8px; padding: 10px; }
-    .tcard {
-      background: #0b111c; border: 1px solid var(--border); border-radius: 6px; padding: 10px;
-      display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--green);
-    }
-    .tcard.sell { border-left-color: var(--red); }
-    .tc-top { display: flex; align-items: center; justify-content: space-between; }
-    .tc-sym { font-size: 15px; font-weight: 800; }
-    .pill { padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 700; font-family: var(--mono); }
-    .pill.buy { background: rgba(16,185,129,0.18); color: var(--green); }
-    .pill.sell { background: rgba(244,63,94,0.18); color: var(--red); }
-    .tc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; font-family: var(--mono); font-size: 11px; }
-    .tc-kv span.k { color: var(--muted); font-family: var(--font); font-size: 10.5px; }
-    .tc-chase { background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.28); padding: 4px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+    .wrap { padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; max-width: 1500px; margin: 0 auto; width: 100%; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 12.5px; letter-spacing: .02em; }
 
-    /* Phase 2 Single-Stock Focus Cockpit */
-    .p2-box { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-    .p2-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .p2-sym { font-size: 26px; font-weight: 800; letter-spacing: 0.04em; }
-    .p2-ltp { font-size: 24px; font-weight: 700; font-family: var(--mono); }
-    .p2-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-    .p2-trail {
-      background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.45);
-      color: #ddd6fe; padding: 8px 12px; border-radius: 6px; font-family: var(--mono); font-weight: 700;
-    }
-    .warn-stack { display: flex; flex-direction: column; gap: 6px; }
-    .alert-bar { padding: 8px 12px; border-radius: 5px; font-family: var(--mono); font-weight: 700; font-size: 12px; }
-    .alert-bar.red { background: rgba(244,63,94,0.2); border: 1px solid var(--red); color: #fecdd3; }
-    .alert-bar.amber { background: rgba(245,158,11,0.18); border: 1px solid var(--amber); color: #fde68a; }
-
-    /* State banners */
-    .state-banner { padding: 20px; text-align: center; font-size: 15px; font-weight: 700; font-family: var(--mono); }
-    .state-banner.cooldown { color: var(--amber); background: rgba(245,158,11,0.08); }
-    .state-banner.locked { color: #fecdd3; background: rgba(244,63,94,0.16); }
-
-    /* Tables */
-    .tbl-wrap { overflow: auto; max-height: 210px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11px; }
-    th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; }
+    /* ---------- intraday (kept class names) ---------- */
+    .tax-strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; padding: 16px 20px 0; max-width: 1500px; margin: 0 auto; width: 100%; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+    .stat .lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+    .stat .val { font-size: 15px; font-weight: 700; font-family: var(--mono); }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; padding: 14px; }
+    .tcard { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 9px; border-left: 3px solid var(--green); transition: border-color .15s, transform .15s; }
+    .tcard:hover { border-color: var(--border-2); transform: translateY(-1px); } .tcard.sell { border-left-color: var(--red); }
+    .tc-top { display: flex; align-items: center; justify-content: space-between; } .tc-sym { font-size: 16px; font-weight: 800; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .pill.buy { background: var(--green-bg); color: var(--green); } .pill.sell { background: var(--red-bg); color: var(--red); }
+    .tc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-family: var(--mono); font-size: 12px; }
+    .tc-kv span.k { color: var(--muted); font-family: var(--font); font-size: 11px; }
+    .tc-chase { background: var(--cyan-bg); border: 1px solid rgba(56,189,248,.28); padding: 6px 9px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--cyan); }
+    .p2-box { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .p2-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .p2-sym { font-size: 28px; font-weight: 800; } .p2-ltp { font-size: 26px; font-weight: 700; font-family: var(--mono); }
+    .p2-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .p2-trail { background: rgba(167,139,250,.12); border: 1px solid rgba(167,139,250,.4); color: #ddd6fe; padding: 10px 14px; border-radius: 8px; font-family: var(--mono); font-weight: 700; }
+    .warn-stack { display: flex; flex-direction: column; gap: 8px; }
+    .alert-bar { padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 12.5px; }
+    .alert-bar.red { background: var(--red-bg); border: 1px solid var(--red); color: #fecdd3; } .alert-bar.amber { background: var(--amber-bg); border: 1px solid var(--amber); color: #fde68a; }
+    .state-banner { padding: 24px; text-align: center; font-size: 16px; font-weight: 700; }
+    .state-banner.cooldown { color: var(--amber); background: var(--amber-bg); } .state-banner.locked { color: #fecdd3; background: var(--red-bg); }
+    .tbl-wrap { overflow: auto; max-height: 260px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; z-index: 1; }
     th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-    td { padding: 4px 8px; border-bottom: 1px solid rgba(30,41,59,0.5); white-space: nowrap; }
+    td { padding: 8px 12px; border-bottom: 1px solid rgba(32,44,63,.6); white-space: nowrap; } tbody tr:hover td { background: rgba(255,255,255,.02); }
+    .modal { position: fixed; inset: 0; background: rgba(4,8,14,.72); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 60; }
+    .modal-card { width: 420px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border-2); border-radius: 14px; padding: 20px; box-shadow: var(--shadow); }
+    .field { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; color: var(--muted); font-size: 12px; }
+    .field input { padding: 8px 10px; background: var(--bg); border: 1px solid var(--border-2); border-radius: 8px; color: var(--text); font-family: var(--mono); }
 
-    /* Modal */
-    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 50; }
-    .modal-card { width: 390px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
-    .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; color: var(--muted); font-size: 11px; }
-    .field input { padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); }
+    /* ---------- toasts / sync panel ---------- */
+    #toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 80; max-width: 380px; }
+    .toast { background: var(--panel); border: 1px solid var(--border-2); border-left: 4px solid var(--cyan); border-radius: 10px; padding: 10px 14px; box-shadow: var(--shadow);
+             animation: slide .2s ease-out; font-size: 12.5px; }
+    .toast.ok { border-left-color: var(--green); } .toast.err { border-left-color: var(--red); } .toast.warn { border-left-color: var(--amber); }
+    @keyframes slide { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .syncpanel { margin: 14px auto 0; max-width: calc(1500px - 40px); width: calc(100% - 40px); background: var(--panel); border: 1px solid rgba(56,189,248,.4); border-radius: var(--r); padding: 14px 18px; box-shadow: var(--shadow); }
+    .syncpanel.done-ok { border-color: rgba(52,211,153,.5); } .syncpanel.done-bad { border-color: rgba(251,113,133,.5); }
+    .sp-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
+    .bar { height: 6px; background: var(--raise); border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+    .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), #818cf8); transition: width .5s; }
+    .done-ok .bar > i { background: var(--green); } .done-bad .bar > i { background: var(--red); }
+    .sstep { display: grid; grid-template-columns: 24px 120px 56px 1fr; gap: 8px; padding: 6px 0; align-items: baseline; border-top: 1px solid var(--border); }
+    .ic { font-weight: 900; text-align: center; } .ic.run { color: var(--cyan); animation: spin 1s linear infinite; display: inline-block; }
+    .ic.ok { color: var(--green); } .ic.failed { color: var(--red); } .ic.pending { color: var(--muted); } @keyframes spin { to { transform: rotate(360deg); } }
 
-    @media (max-width: 1100px) {
-      .tax-strip { grid-template-columns: repeat(4, 1fr); }
-      .p2-metrics { grid-template-columns: repeat(3, 1fr); }
-    }
+    /* ---------- swing ---------- */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow); }
+    .kpi .k { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+    .kpi .v { font-size: 17px; font-weight: 800; } .kpi .s { font-size: 11.5px; color: var(--muted); }
+    .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border-2); border-radius: 9px; padding: 3px; gap: 2px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); padding: 4px 12px; border-radius: 6px; font-weight: 700; font-size: 11.5px; cursor: pointer; }
+    .seg button.on { background: var(--raise); color: var(--text); } .seg button.on.auto { background: var(--amber-bg); color: var(--amber); } .seg button:disabled { opacity: .45; cursor: not-allowed; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .filters { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .fchip { border: 1px solid var(--border-2); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .fchip:hover { color: var(--text); } .fchip.on { background: var(--cyan-bg); border-color: rgba(56,189,248,.5); color: var(--cyan); }
+    .search, .select { background: var(--panel); border: 1px solid var(--border-2); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; }
+    .search { min-width: 190px; }
+    .banner { padding: 10px 14px; border-radius: 9px; font-weight: 600; font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
+    .banner.warn { background: var(--amber-bg); border: 1px solid rgba(251,191,36,.35); color: var(--amber); } .banner.ok { background: var(--green-bg); border: 1px solid rgba(52,211,153,.35); color: var(--green); }
+    .banner.bad { background: var(--red-bg); border: 1px solid rgba(251,113,133,.35); color: var(--red); }
+    .scard { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--border-2); border-radius: var(--r); box-shadow: var(--shadow); transition: border-color .15s; }
+    .scard.take { border-left-color: var(--green); } .scard.watch { border-left-color: var(--cyan); } .scard.avoid { border-left-color: var(--red); opacity: .9; }
+    .scard:hover { border-color: var(--border-2); }
+    .sc-main { display: grid; grid-template-columns: 240px 1fr auto; gap: 18px; align-items: center; padding: 14px 16px; cursor: pointer; }
+    .sc-sym { font-size: 17px; font-weight: 800; } .sc-sub { font-size: 11.5px; color: var(--muted); }
+    .sc-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .sc-nums div span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } .sc-nums div b { font-family: var(--mono); font-size: 13px; }
+.sc-why { color: var(--red); font-size: 11.5px; margin-top: 6px; line-height: 1.35; }
+    .sc-main .row { flex-wrap: nowrap; }
+    .caret { color: var(--muted); transition: transform .2s; } .scard.open .caret { transform: rotate(90deg); }
+    .sc-detail { display: none; padding: 4px 16px 16px; border-top: 1px dashed var(--border); } .scard.open .sc-detail { display: block; }
+    .ladder { position: relative; height: 34px; margin: 18px 6px 8px; }
+    .ladder .track { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--red) 0 var(--e), var(--green) var(--e) 100%); opacity: .55; }
+    .ladder .mk { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; text-align: center; color: var(--muted); }
+    .ladder .mk i { display: block; width: 2px; height: 34px; margin: 0 auto; background: currentColor; opacity: .9; border-radius: 1px; }
+    .ladder .mk.px { color: var(--text); } .ladder .mk.px i { width: 3px; background: var(--text); }
+    .ladder .mk span { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-weight: 700; }
+    .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 16px; margin: 12px 0; }
+    .dgrid span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } .dgrid b { font-family: var(--mono); font-size: 13px; }
+    .note { padding: 6px 10px; border-radius: 7px; background: var(--amber-bg); color: var(--amber); font-size: 12px; margin: 4px 0; }
+    .why { padding: 6px 10px; border-radius: 7px; background: var(--red-bg); color: var(--red); font-size: 12px; margin: 4px 0; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .empty { padding: 34px; text-align: center; color: var(--muted); border: 1px dashed var(--border-2); border-radius: var(--r); }
+    .skel { height: 70px; border-radius: var(--r); background: linear-gradient(90deg, var(--panel) 25%, var(--raise) 50%, var(--panel) 75%); background-size: 200% 100%; animation: sh 1.2s infinite; }
+    @keyframes sh { to { background-position: -200% 0; } }
+    details.fold { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); } details.fold summary { padding: 12px 16px; cursor: pointer; font-weight: 700; } details.fold .in { padding: 0 16px 14px; }
+    kbd { background: var(--raise); border: 1px solid var(--border-2); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: 10.5px; font-family: var(--mono); color: var(--muted); }
+
+    @media (max-width: 1100px) { .tax-strip { grid-template-columns: repeat(4, 1fr); } .p2-metrics { grid-template-columns: repeat(3, 1fr); } .kpis { grid-template-columns: repeat(2, 1fr); }
+                                 .sc-main { grid-template-columns: 1fr auto; } .sc-nums { grid-column: 1 / -1; grid-row: 2; } }
   </style>
 </head>
 <body>
@@ -150,36 +181,52 @@
 
   <header class="topbar">
     <div class="row">
-      <span class="dot" id="connDot"></span>
+      <span class="dot" id="connDot" title="Live connection to the cockpit"></span>
       <span class="brand">NIFTY 100 CO-PILOT</span>
-      <span class="chip ro" id="roChip">LIVE: DISARMED</span>
+      <span class="chip ro" id="roChip" title="Live order arming state">LIVE: DISARMED</span>
       <span class="chip mono" id="clockChip">--:--:-- IST</span>
       <span class="chip" id="niftyChip">NIFTY --</span>
       <span class="chip" id="feedChip">MOCK</span>
       <span class="chip" id="phaseChip">SCREENER</span>
     </div>
     <div class="row">
-      <button class="btn active" id="btnCapital">Capital: ₹1,00,000</button>
-      <button class="btn" id="btnSound">Chimes: ON</button>
-      <button class="btn" id="btnKotak">Kotak Login</button>
-      <a class="btn" href="/api/export/ledger.csv" download="itr3_speculative_ledger.csv">Export ITR-3 CSV</a>
-      <button class="btn warn" id="btnReset">Reset Day</button>
+      <span class="muted" id="syncLine" style="font-size:11.5px"></span>
+      <div class="menu">
+        <button class="btn primary" id="btnSync" title="Refresh data, retrain (optional), rebuild suggestions, update positions  [S]">⟳ Sync</button>
+      </div>
+      <div class="menu">
+        <button class="btn" id="btnSyncOpts" title="Sync options">⚙</button>
+        <div class="menu-pop hidden" id="syncOptsPop">
+          <label class="opt"><input type="checkbox" id="optRetrain"><span><b>Retrain model</b><small>Weekly. A new model only goes live if it is at least as good out-of-sample.</small></span></label>
+          <label class="opt"><input type="checkbox" id="optFull"><span><b>Full data refresh</b><small>Weekly. Re-downloads 10 years so dividend/split adjustments stay consistent.</small></span></label>
+          <label class="opt"><input type="checkbox" id="optIntraday"><span><b>Include intraday data</b><small>Backfills 5-minute bars and retrains the intraday model.</small></span></label>
+        </div>
+      </div>
+      <button class="btn warn" id="btnFlatten" title="Both tabs to MANUAL and cancel all pending entries (open positions stay open)">■ Stop auto</button>
+      <div class="menu">
+        <button class="btn" id="btnMore">⋯</button>
+        <div class="menu-pop hidden" id="morePop">
+          <button class="btn ghost" id="btnCapital">Capital: ₹1,00,000</button>
+          <button class="btn ghost" id="btnSound">Chimes: ON</button>
+          <button class="btn ghost" id="btnKotak">Kotak Login</button>
+          <a class="btn ghost" href="/api/export/ledger.csv" download="itr3_speculative_ledger.csv">Export ITR-3 CSV</a>
+          <hr>
+          <button class="btn ghost warn" id="btnReset">Reset day</button>
+          <div class="muted" style="padding:6px 8px;font-size:11px">Shortcuts: <kbd>1</kbd> Intraday · <kbd>2</kbd> Swing · <kbd>S</kbd> Sync · <kbd>/</kbd> Search</div>
+        </div>
+      </div>
     </div>
   </header>
 
   <nav class="tabs">
-    <button class="tab active" id="tabIntraday" data-tab="intraday">INTRADAY</button>
-    <button class="tab" id="tabSwing" data-tab="swing">SWING</button>
-    <span style="flex:1"></span>
-    <span class="row" style="padding-bottom:5px">
-      <span class="muted" id="syncLine"></span>
-      <label class="chip"><input type="checkbox" id="optRetrain"> retrain model</label>
-      <label class="chip"><input type="checkbox" id="optFull"> full data refresh</label>
-      <label class="chip"><input type="checkbox" id="optIntraday"> intraday data</label>
-      <button class="btn active" id="btnSync">⟳ SYNC</button>
-      <button class="btn warn" id="btnFlatten" title="Both tabs to MANUAL, cancel all pending entries">PANIC: STOP AUTO</button>
-    </span>
+    <button class="tab active" id="tabIntraday" data-tab="intraday">Intraday</button>
+    <button class="tab" id="tabSwing" data-tab="swing">Swing <span class="count" id="swCount">–</span></button>
   </nav>
+  <section class="syncpanel hidden" id="syncPanel">
+    <div class="sp-head"><span id="spTitle">Sync</span><span class="row"><span class="muted mono" id="spElapsed"></span><button class="btn ghost sm" id="spClose" title="Dismiss">✕</button></span></div>
+    <div class="bar"><i id="spBar"></i></div>
+    <div id="spSteps"></div>
+  </section>
 
   <!-- FY ITR-3 Tax & Discipline Ribbon -->
   <section class="tax-strip" id="intradayStrip">
@@ -316,25 +363,32 @@
   </main>
 
   <main class="wrap hidden" id="swingTab">
-    <section class="panel">
-      <div class="panel-head">
-        <span>SWING &middot; NIFTY 100 &middot; CNC 2&ndash;10 sessions</span>
-        <span class="row">
-          <span class="chip" id="swAsOf">--</span>
-          <button class="btn" id="swMode" title="">Mode: MANUAL</button>
-        </span>
-      </div>
-      <div style="padding:8px 12px">
-        <div class="banner warn" id="swValidation">Loading&hellip;</div>
-        <div class="banner" id="swRegime"></div>
-        <div class="muted" id="swInfo" style="margin-bottom:4px"></div>
-      </div>
-      <div id="swCards"></div>
-      <div style="padding:8px 12px"><b>Positions &amp; orders</b> <span class="muted" id="swPosSummary"></span>
-        <div id="swPositions"></div></div>
-      <div style="padding:8px 12px"><b>Avoided / vetoed</b><div id="swAvoid" class="muted"></div></div>
-      <div class="muted" style="padding:6px 12px 12px" id="swFoot"></div>
-    </section>
+    <div class="banner warn" id="swValidation">Loading…</div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">Market direction</span><span class="v" id="kMarket">–</span><span class="s" id="kMarketSub"></span></div>
+      <div class="kpi"><span class="k">Model</span><span class="v" id="kModel">–</span><span class="s" id="kModelSub"></span></div>
+      <div class="kpi"><span class="k">Mode</span>
+        <div class="seg" id="swMode"><button data-m="MANUAL" class="on">Manual</button><button data-m="AUTO">Auto</button></div>
+        <span class="s" id="kModeSub"></span></div>
+      <div class="kpi"><span class="k">Swing book</span><span class="v" id="kBook">–</span><span class="s" id="kBookSub"></span></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="filters" id="swFilters"></div>
+      <input class="search" id="swSearch" placeholder="Search symbol or sector   ( / )" autocomplete="off">
+      <select class="select" id="swSort">
+        <option value="score">Sort: momentum</option><option value="rr">Sort: net R:R</option><option value="dist">Sort: closest to breakout</option><option value="risk">Sort: lowest risk ₹</option>
+      </select>
+      <span style="flex:1"></span>
+      <span class="chip" id="swAsOf">–</span>
+      <button class="btn ghost sm" id="swToggleAll">Expand all</button>
+    </div>
+
+    <div id="swCards"><div class="skel"></div></div>
+
+    <details class="fold" open><summary>Positions &amp; orders <span class="muted" id="swPosSummary"></span></summary><div class="in" id="swPositions"></div></details>
+    <details class="fold"><summary>Avoided / vetoed <span class="muted" id="swAvoidCount"></span></summary><div class="in" id="swAvoid"></div></details>
+    <div class="muted" id="swFoot" style="font-size:11.5px"></div>
   </main>
 
   <div class="modal hidden" id="capitalModal">
@@ -775,141 +829,272 @@
     }
     connectWS();
   </script>
+  <div id="toasts"></div>
   <script>
   (function () {
     const $ = (id) => document.getElementById(id);
-    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-    function kv(label, value) { const d = el("div"); d.appendChild(el("span", "", label)); d.appendChild(el("b", "mono", String(value))); return d; }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const num = (v, d = 2) => (v == null || v === "" || isNaN(v)) ? "–" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: d });
+    const inr = (v) => (v == null || isNaN(v)) ? "–" : (v < 0 ? "-₹" : "₹") + Math.abs(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("cp." + k)) ?? d; } catch (_) { return d; } }, set: (k, v) => localStorage.setItem("cp." + k, JSON.stringify(v)) };
+
+    // ---------------------------------------------------------------- toasts, confirm, api
+    function toast(msg, kind = "") {
+      const t = el("div", "toast " + kind, msg); $("toasts").appendChild(t);
+      setTimeout(() => { t.style.transition = "opacity .3s"; t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, kind === "err" ? 7000 : 3800);
+    }
+    window.alert = (m) => toast(String(m), /fail|error|cannot|refus|invalid|blocked|not /i.test(String(m)) ? "err" : "");
+    function confirmBox(title, lines, okLabel, danger) {
+      return new Promise((resolve) => {
+        const m = el("div", "modal"), c = el("div", "modal-card");
+        c.appendChild(el("h3", "", title)); c.firstChild.style.marginBottom = "10px";
+        lines.forEach((l) => { const p = el("div", "muted", l); p.style.margin = "4px 0"; c.appendChild(p); });
+        const a = el("div", "actions"), no = el("button", "btn", "Cancel"), ok = el("button", "btn " + (danger ? "sell" : "primary"), okLabel);
+        a.append(no, ok); c.appendChild(a); m.appendChild(c); document.body.appendChild(m);
+        const done = (v) => { m.remove(); document.removeEventListener("keydown", key); resolve(v); };
+        const key = (e) => { if (e.key === "Escape") done(false); };
+        document.addEventListener("keydown", key); no.onclick = () => done(false); ok.onclick = () => done(true); m.onclick = (e) => { if (e.target === m) done(false); };
+        no.focus();
+      });
+    }
     async function call(path, method, body) {
       const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
       return j;
     }
-    let timer = null;
+
+    // ---------------------------------------------------------------- menus + shortcuts
+    document.querySelectorAll(".menu").forEach((m) => {
+      const b = m.querySelector("button[id$='Opts'], #btnMore"), pop = m.querySelector(".menu-pop");
+      if (b && pop) b.addEventListener("click", (e) => { e.stopPropagation(); document.querySelectorAll(".menu-pop").forEach((p) => p !== pop && p.classList.add("hidden")); pop.classList.toggle("hidden"); });
+    });
+    document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) document.querySelectorAll(".menu-pop").forEach((p) => p.classList.add("hidden")); });
+    [["optRetrain", "retrain"], ["optFull", "full"], ["optIntraday", "intraday"]].forEach(([id, k]) => { $(id).checked = store.get("opt." + k, false); $(id).addEventListener("change", () => store.set("opt." + k, $(id).checked)); });
+    document.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea") || e.ctrlKey || e.metaKey || document.querySelector(".modal:not(.hidden)")) { if (e.key === "Escape") e.target.blur?.(); return; }
+      if (e.key === "1") showTab("intraday"); else if (e.key === "2") showTab("swing");
+      else if (e.key.toLowerCase() === "s") $("btnSync").click(); else if (e.key === "/") { e.preventDefault(); showTab("swing"); $("swSearch").focus(); }
+    });
+
+    // ---------------------------------------------------------------- tabs
+    let swData = null, swPos = null, refreshTimer = null, EXPAND = new URLSearchParams(location.search).get("expand") === "1";
     function showTab(name) {
-      const sw = name === "swing";
-      $("swingTab").classList.toggle("hidden", !sw);
-      $("intradayTab").classList.toggle("hidden", sw);
-      $("intradayStrip").classList.toggle("hidden", sw);
-      $("tabSwing").classList.toggle("active", sw);
-      $("tabIntraday").classList.toggle("active", !sw);
+      const sw = name === "swing"; store.set("tab", name);
+      $("swingTab").classList.toggle("hidden", !sw); $("intradayTab").classList.toggle("hidden", sw); $("intradayStrip").classList.toggle("hidden", sw);
+      $("tabSwing").classList.toggle("active", sw); $("tabIntraday").classList.toggle("active", !sw);
       if (sw) loadSwing();
     }
     document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
-    function btn(label, cls, fn) { const b = el("button", "btn " + cls, label); b.addEventListener("click", async () => { try { const r = await fn(); alert(r.message || "done"); } catch (e) { alert(e.message); } loadSwing(); }); return b; }
+    // ---------------------------------------------------------------- swing rendering
+    const view = { filter: store.get("filter", "all"), sort: store.get("sort", "score"), q: "", open: new Set(store.get("open", [])) };
+    $("swSort").value = view.sort;
+    const kind = (c) => c.decision === "TAKE_AT_OPEN" ? "take" : c.decision === "AVOID" ? "avoid" : "watch";
+    const label = { take: "Take at open", watch: "Watch trigger", avoid: "Avoid" };
+
+    function ladder(c) {
+      const p = c.plan, pts = [p.stop_loss, p.entry_limit, p.target, c.close].filter((x) => x != null);
+      const lo = Math.min(...pts), hi = Math.max(...pts), pad = (hi - lo) * 0.08 || 1;
+      const pct = (x) => ((x - (lo - pad)) / ((hi + pad) - (lo - pad))) * 100;
+      const box = el("div", "ladder"), tr = el("div", "track"); tr.style.setProperty("--e", pct(p.entry_limit) + "%"); box.appendChild(tr);
+      [["Stop", p.stop_loss, "neg", ""], ["Entry ≤", p.entry_limit, "amb", ""], ["Target", p.target, "pos", ""], ["Close", c.close, "", "px"]].forEach(([n, v, cls, extra]) => {
+        const m = el("div", "mk " + cls + " " + extra); m.style.left = pct(v) + "%"; m.style.top = extra ? "0" : "0";
+        m.appendChild(el("span", "", n + " " + num(v))); m.appendChild(el("i")); box.appendChild(m);
+      });
+      return box;
+    }
+    function dg(pairs) { const g = el("div", "dgrid"); pairs.forEach(([l, v]) => { const d = el("div"); d.appendChild(el("span", "", l)); d.appendChild(el("b", "", v == null ? "–" : String(v))); g.appendChild(d); }); return g; }
 
     function card(c) {
-      const p = c.plan, box = el("div", "swcard");
-      const h = el("h4");
-      h.appendChild(el("span", "", c.symbol));
-      h.appendChild(el("span", "chip " + (c.decision === "TAKE_AT_OPEN" ? "bull" : "ro"), c.decision));
-      h.appendChild(el("span", "chip", c.state));
-      h.appendChild(el("span", "muted", c.sector + " · momentum " + c.momentum_score));
-      if (c.decision === "TAKE_AT_OPEN") {
-        h.appendChild(btn("Paper enter", "buy", () => call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "PAPER" })));
-        h.appendChild(btn("Live enter", "sell", () => { if (!confirm("Queue a LIVE CNC order for " + c.symbol + "?")) throw new Error("cancelled"); return call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "LIVE" }); }));
-      }
-      box.appendChild(h);
-      const g = el("div", "swgrid");
-      [["Close", c.close], ["Breakout level", c.breakout_level], ["Entry limit ≤", p.entry_limit], ["Stop", p.stop_loss],
-       ["Target (2R)", p.target], ["Qty", p.qty], ["Risk ₹", p.risk_inr], ["Net R:R", p.net_rr_after_cost],
-       ["P(false BO)", c.p_false_breakout ?? "n/a"], ["RSI", c.rsi14], ["60d vs NIFTY %", c.rs60_pct], ["From 52w high %", c.from_52w_high_pct]]
-        .forEach(([l, v]) => g.appendChild(kv(l, v)));
-      box.appendChild(g);
-      box.appendChild(el("div", "muted", "Plan: " + p.type + ". " + p.exit_rule + "."));
-      (c.notes || []).forEach((n) => box.appendChild(el("div", "amb", "• " + n)));
+      const k = kind(c), p = c.plan, box = el("div", "scard " + k + (view.open.has(c.symbol) ? " open" : ""));
+      const main = el("div", "sc-main");
+      const l = el("div"); l.appendChild(el("div", "sc-sym", c.symbol));
+      l.appendChild(el("div", "sc-sub", (c.sector || "").replace(/_/g, " ").toLowerCase() + " · momentum " + c.momentum_score));
+      const ch = el("div", "row"); ch.style.marginTop = "5px";
+      ch.appendChild(el("span", "chip " + (k === "take" ? "bull" : k === "avoid" ? "bear" : "ro"), label[k]));
+      ch.appendChild(el("span", "chip", c.state === "BREAKOUT_TRIGGERED" ? "broke out" : "near breakout")); l.appendChild(ch);
+      if ((c.avoid_reasons || []).length) l.appendChild(el("div", "sc-why", "✗ " + c.avoid_reasons[0] + (c.avoid_reasons.length > 1 ? " (+" + (c.avoid_reasons.length - 1) + ")" : "")));
+      const n = el("div", "sc-nums");
+      [["Entry ≤", num(p.entry_limit)], ["Stop", num(p.stop_loss)], ["Target", num(p.target)], ["Qty", p.qty], ["Net R:R", num(p.net_rr_after_cost)]].forEach(([a, b]) => { const d = el("div"); d.appendChild(el("span", "", a)); d.appendChild(el("b", "", b)); n.appendChild(d); });
+      main.append(l, n, el("span", "caret", "▶"));
+      main.addEventListener("click", () => { box.classList.toggle("open"); box.classList.contains("open") ? view.open.add(c.symbol) : view.open.delete(c.symbol); store.set("open", [...view.open]); });
+      box.appendChild(main);
+
+      const d = el("div", "sc-detail"); d.appendChild(ladder(c));
+      d.appendChild(dg([["Close", num(c.close)], ["Breakout level", num(c.breakout_level)], ["To level", c.pct_to_level + "%"], ["Risk", inr(p.risk_inr)], ["Capital used", inr(p.capital_used_inr)],
+        ["Est. costs", inr(p.est_cost_inr)], ["P(false breakout)", c.p_false_breakout ?? "n/a"], ["RSI(14)", c.rsi14], ["60d vs NIFTY", c.rs60_pct + "%"], ["From 52w high", c.from_52w_high_pct + "%"], ["Volume vs avg", c.volume_ratio ?? "n/a"]]));
+      d.appendChild(el("div", "muted", "How to trade it: " + p.type + ". " + p.exit_rule + "."));
+      (c.avoid_reasons || []).forEach((x) => d.appendChild(el("div", "why", "✗ " + x)));
+      (c.notes || []).forEach((x) => d.appendChild(el("div", "note", "• " + x)));
       const cx = c.context;
       if (cx && typeof cx === "object") {
         const bits = [];
         if (cx.next_earnings) bits.push("results " + cx.next_earnings);
-        if (cx.rev_growth_yoy_pct != null) bits.push("revenue YoY " + cx.rev_growth_yoy_pct + "%");
-        if (cx.profit_growth_yoy_pct != null) bits.push("profit YoY " + cx.profit_growth_yoy_pct + "%");
+        if (cx.rev_growth_yoy_pct != null) bits.push("revenue " + (cx.rev_growth_yoy_pct >= 0 ? "+" : "") + cx.rev_growth_yoy_pct + "% YoY");
+        if (cx.profit_growth_yoy_pct != null) bits.push("profit " + (cx.profit_growth_yoy_pct >= 0 ? "+" : "") + cx.profit_growth_yoy_pct + "% YoY");
         if (cx.sentiment_shadow != null) bits.push("headline score " + cx.sentiment_shadow + " (shadow)");
-        if (bits.length) box.appendChild(el("div", "muted", "Context (unvalidated): " + bits.join(" · ")));
-        (cx.headlines || []).slice(0, 2).forEach((x) => box.appendChild(el("div", "muted", "“" + x.title + "” (" + x.age_days + "d)")));
+        if (bits.length) { const t = el("div", "muted", "Company context (live only, not backtested): " + bits.join(" · ")); t.style.marginTop = "8px"; d.appendChild(t); }
+        (cx.headlines || []).slice(0, 3).forEach((x) => d.appendChild(el("div", "muted", "“" + x.title + "” · " + x.age_days + "d ago")));
       }
+      const a = el("div", "actions");
+      if (c.decision === "TAKE_AT_OPEN") {
+        const pb = el("button", "btn buy", "Paper trade this");
+        pb.onclick = async () => { try { const r = await call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "PAPER" }); toast(r.message, "ok"); loadSwing(); } catch (e) { toast(e.message, "err"); } };
+        const lb = el("button", "btn sell", "Place live order…"), gate = swData && swData.live_gate;
+        if (gate && gate !== "open") { lb.classList.add("ghost"); lb.title = gate; lb.onclick = () => toast(gate, "warn"); }
+        else lb.onclick = async () => {
+          if (!(await confirmBox("Place LIVE delivery order?", [c.symbol + " · buy " + p.qty + " @ limit ≤ ₹" + num(p.entry_limit), "Stop ₹" + num(p.stop_loss) + " · target ₹" + num(p.target) + " · risk " + inr(p.risk_inr),
+            "Sent as an after-market limit order for the next open (CNC). A protective stop is placed once it fills."], "Place order", true))) return;
+          try { const r = await call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "LIVE" }); toast(r.message, "ok"); loadSwing(); } catch (e) { toast(e.message, "err"); }
+        };
+        a.append(pb, lb);
+      }
+      const cp = el("button", "btn ghost", "Copy plan");
+      cp.onclick = () => { const t = `${c.symbol}: buy ≤ ${p.entry_limit}, stop ${p.stop_loss}, target ${p.target}, qty ${p.qty}, time stop ${p.time_stop_sessions} sessions`; navigator.clipboard.writeText(t).then(() => toast("Plan copied", "ok")); };
+      a.appendChild(cp); d.appendChild(a); box.appendChild(d);
       return box;
     }
 
-    function positionsTable(rows, title) {
-      const t = el("table"); const hd = el("tr");
-      ["#", "Symbol", "Mode", "Status", "Qty", "Entry", "Stop", "Target", "Mark", "Unrealised/Net ₹", "Note", ""].forEach((x) => hd.appendChild(el("th", "", x)));
-      t.appendChild(hd);
-      rows.forEach((r) => {
-        const tr = el("tr");
-        const pnl = r.unrealized ?? r.net_pnl ?? "";
-        [r.id, r.symbol, r.mode, r.status + (r.exit_due ? " (" + r.exit_due + ")" : ""), r.qty, r.entry_px ?? ("≤" + r.entry_limit), r.stop, r.target, r.mark ?? "", pnl, r.exit_reason || r.note || ""]
-          .forEach((x) => tr.appendChild(el("td", "mono", String(x))));
-        const td = el("td");
-        if (["OPEN", "EXIT_DUE", "PENDING"].includes(r.status)) td.appendChild(btn(r.status === "PENDING" ? "Cancel" : "Exit", "warn", () => call("/api/swing/exit", "POST", { id: r.id })));
-        tr.appendChild(td); t.appendChild(tr);
+    function renderCards() {
+      if (!swData || !swData.available) return;
+      const all = [...swData.suggestions, ...swData.avoid];
+      const counts = { all: all.length, take: all.filter((c) => kind(c) === "take").length, watch: all.filter((c) => kind(c) === "watch").length, avoid: all.filter((c) => kind(c) === "avoid").length };
+      const fb = $("swFilters"); fb.replaceChildren();
+      [["all", "All"], ["take", "Take"], ["watch", "Watch"], ["avoid", "Avoided"]].forEach(([k, t]) => {
+        const b = el("button", "fchip" + (view.filter === k ? " on" : ""), t + " " + counts[k]); b.onclick = () => { view.filter = k; store.set("filter", k); renderCards(); }; fb.appendChild(b);
       });
-      return t;
+      const q = view.q.trim().toLowerCase();
+      let rows = all.filter((c) => (view.filter === "all" || kind(c) === view.filter) && (!q || (c.symbol + " " + c.sector).toLowerCase().includes(q)));
+      const keyf = { score: (c) => -c.momentum_score, rr: (c) => -c.plan.net_rr_after_cost, dist: (c) => Math.abs(c.pct_to_level), risk: (c) => c.plan.risk_inr }[view.sort];
+      rows.sort((a, b) => keyf(a) - keyf(b));
+      const box = $("swCards"); box.replaceChildren(); box.style.cssText = "display:flex;flex-direction:column;gap:10px";
+      if (!rows.length) {
+        const e = el("div", "empty", all.length ? "Nothing matches this filter." : "No actionable setups today. Standing aside is a valid position.");
+        box.appendChild(e);
+      } else rows.forEach((c) => box.appendChild(card(c)));
+      $("swToggleAll").textContent = rows.length && rows.every((c) => view.open.has(c.symbol)) ? "Collapse all" : "Expand all";
+      window.__rows = rows;
     }
 
-    async function loadSwing() {
-      let d, pos;
-      try { d = await (await fetch("/api/swing/suggestions")).json(); pos = await (await fetch("/api/swing/positions")).json(); }
-      catch (e) { $("swValidation").textContent = "API error: " + e; return; }
-      renderSync(d.sync || {});
-      if (!d.available) { $("swValidation").textContent = "No suggestions yet. Click SYNC (enable 'retrain model' the first time)."; return; }
+    function positionsTable(rows) {
+      const t = el("table"), hd = el("tr");
+      ["#", "Symbol", "Mode", "Status", "Qty", "Entry", "Stop", "Target", "Now", "P&L", "Note", ""].forEach((x, i) => hd.appendChild(el("th", i >= 4 && i <= 9 ? "num" : "", x)));
+      t.appendChild(hd);
+      rows.forEach((r) => {
+        const tr = el("tr"), pnl = r.unrealized ?? r.net_pnl;
+        const stat = el("td"); stat.appendChild(el("span", "chip " + (r.status === "CLOSED" ? "" : r.status === "CANCELLED" ? "" : r.status === "EXIT_DUE" ? "warn" : "ro"), r.status + (r.exit_due ? " · " + r.exit_due : "")));
+        [r.id, r.symbol, r.mode].forEach((x) => tr.appendChild(el("td", "", String(x)))); tr.appendChild(stat);
+        [r.qty, r.entry_px != null ? num(r.entry_px) : "≤" + num(r.entry_limit), num(r.stop), num(r.target), r.mark != null ? num(r.mark) : "–"].forEach((x) => tr.appendChild(el("td", "num", String(x))));
+        tr.appendChild(el("td", "num " + (pnl > 0 ? "pos" : pnl < 0 ? "neg" : ""), pnl == null ? "–" : inr(pnl)));
+        tr.appendChild(el("td", "muted", r.exit_reason || r.note || ""));
+        const td = el("td");
+        if (["OPEN", "EXIT_DUE", "PENDING"].includes(r.status)) {
+          const b = el("button", "btn sm warn", r.status === "PENDING" ? "Cancel" : "Exit");
+          b.onclick = async () => {
+            if (r.mode === "LIVE" && !(await confirmBox((r.status === "PENDING" ? "Cancel" : "Exit") + " live position?", [r.symbol + " × " + r.qty + " (" + r.mode + ")", "This sends orders to Kotak."], "Confirm", true))) return;
+            try { toast((await call("/api/swing/exit", "POST", { id: r.id })).message, "ok"); loadSwing(); } catch (e) { toast(e.message, "err"); }
+          };
+          td.appendChild(b);
+        }
+        tr.appendChild(td); t.appendChild(tr);
+      });
+      const w = el("div", "tbl-wrap"); w.style.maxHeight = "320px"; w.appendChild(t); return w;
+    }
+
+    function renderTop() {
+      const d = swData, pos = swPos || {};
+      const v = d.validation || {}, vb = $("swValidation");
+      vb.className = "banner " + (v.status === "PROMOTED" ? "ok" : "warn");
+      vb.textContent = v.status === "PROMOTED" ? "✓ Validated strategy: " + (v.strategies || []).join(", ") : "ⓘ Research ideas only — no swing strategy has passed the out-of-sample promotion gate. Paper-trade to build evidence; live orders and Auto are locked.";
+      const r = d.regime || {}, mk = $("kMarket");
+      mk.textContent = r.size_multiplier === 1 ? "With the market" : r.size_multiplier === 0 ? "Stand aside" : "Half size"; mk.className = "v " + (r.size_multiplier === 1 ? "pos" : r.size_multiplier === 0 ? "neg" : "amb");
+      $("kMarketSub").textContent = "VIX " + r.vix + " · NIFTY 20d " + r.nifty_ret20_pct + "% · S&P " + (r.spx_ok ? "ok" : "risk-off");
+      const h = d.health || {}, m = d.model || {}, kv = $("kModel");
+      kv.textContent = ({ OK: "Healthy", INSUFFICIENT_DATA: "Unproven live", DEGRADED: "Degraded", STALE: "Stale data" })[h.status] || h.status;
+      kv.className = "v " + (h.status === "OK" ? "pos" : h.status === "DEGRADED" || h.status === "STALE" ? "neg" : "amb");
+      kv.title = h.detail || ""; $("kModelSub").textContent = "AUC " + m.oos_auc + " · drift " + (d.drift || {}).status + " · v" + (m.version || "?").slice(0, 8);
+      const mode = d.mode, blockers = d.auto_blockers || [];
+      $("swMode").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.m === mode); b.classList.toggle("auto", b.dataset.m === "AUTO" && mode === "AUTO"); });
+      $("kModeSub").textContent = mode === "AUTO" ? "Auto-entering approved cards on Sync" : blockers.length ? "Auto locked: " + blockers[0] : "Auto available";
+      $("kModeSub").title = blockers.join("\n");
+      const s = pos.summary || {}, kb = $("kBook");
+      kb.textContent = inr(s.net_pnl || 0); kb.className = "v " + ((s.net_pnl || 0) > 0 ? "pos" : (s.net_pnl || 0) < 0 ? "neg" : "");
+      $("kBookSub").textContent = (s.active || 0) + " active · " + (s.closed || 0) + " closed · win " + (s.win_rate_pct ?? "–") + (s.win_rate_pct != null ? "%" : "") + (pos.live_frozen ? " · LIVE FROZEN" : "");
       $("swAsOf").textContent = "data as of " + d.data_asof;
-      const v = d.validation || {};
-      const vb = $("swValidation"); vb.className = "banner " + (v.status === "PROMOTED" ? "ok" : "warn");
-      vb.textContent = "Validation: " + v.status + (v.note ? " — " + v.note : "") + " · Model health: " + (d.health?.status || "?") + " (" + (d.health?.detail || "") + ") · Feature drift: " + (d.drift?.status || "?") + " · Live orders: " + d.live_gate;
-      const r = d.regime || {};
-      const rb = $("swRegime"); rb.className = "banner " + (r.size_multiplier === 1 ? "ok" : r.size_multiplier === 0 ? "bad" : "warn");
-      rb.textContent = "Market direction: " + r.stance + " · VIX " + r.vix + " · NIFTY 20d " + r.nifty_ret20_pct + "% · S&P gate " + (r.spx_ok ? "ok" : "RISK-OFF");
-      const m = d.model || {};
-      $("swInfo").textContent = "Eligible uptrend+liquid: " + d.eligible_uptrend_liquid + " · false-breakout model " + m.version + " OOS AUC " + m.oos_auc + " (cutoff " + m.false_breakout_cutoff + ") · 30d false-breakout rate " + m.recent_false_rate_30d + " · risk/trade " + d.risk_per_trade_pct + "% of ₹" + d.capital;
-      const mb = $("swMode"); mb.textContent = "Mode: " + d.mode; mb.title = (d.auto_blockers || []).join("; ") || "AUTO available";
-      mb.classList.toggle("warn", d.mode === "AUTO");
-      const box = $("swCards"); box.replaceChildren();
-      if (!d.suggestions.length) box.appendChild(el("div", "muted", "No actionable setups. Standing aside is a valid position."));
-      d.suggestions.forEach((c) => box.appendChild(card(c)));
-      const av = $("swAvoid"); av.replaceChildren();
-      d.avoid.forEach((c) => av.appendChild(el("div", "", c.symbol + " (" + c.state + "): " + c.avoid_reasons.join("; "))));
-      const s = pos.summary || {};
-      $("swPosSummary").textContent = " active " + s.active + " · closed " + s.closed + " · net ₹" + s.net_pnl + " · win% " + (s.win_rate_pct ?? "n/a") + (pos.live_frozen ? " · LIVE FROZEN (reconcile mismatch)" : "");
+      $("swCount").textContent = d.suggestions.filter((c) => c.decision === "TAKE_AT_OPEN").length || d.suggestions.length;
+      $("swPosSummary").textContent = "— " + (s.active || 0) + " active";
       const pc = $("swPositions"); pc.replaceChildren();
       const all = [...(pos.pending || []), ...(pos.open || []), ...(pos.history || [])];
-      pc.appendChild(all.length ? positionsTable(all) : el("div", "muted", "No swing positions yet. Paper-trade cards to build live evidence."));
+      pc.appendChild(all.length ? positionsTable(all) : el("div", "empty", "No swing positions yet. Paper-trade a card to start building live evidence for the model."));
+      const av = $("swAvoid"); av.replaceChildren(); $("swAvoidCount").textContent = "— " + d.avoid.length;
+      d.avoid.forEach((c) => { const row = el("div"); row.style.margin = "6px 0"; row.appendChild(el("b", "", c.symbol + " ")); row.appendChild(el("span", "muted", c.avoid_reasons.join(" · "))); av.appendChild(row); });
       $("swFoot").textContent = d.disclaimer;
     }
 
-    function renderSync(s) {
-      const line = $("syncLine");
-      $("btnSync").disabled = !!s.running;
-      if (s.running) {
-        const cur = (s.steps || []).find((x) => x.status === "running");
-        line.textContent = "syncing: " + (cur ? cur.name : "…");
-        if (!timer) timer = setInterval(loadSwing, 3000);
-      } else {
-        if (timer) { clearInterval(timer); timer = null; }
-        const fails = (s.steps || []).filter((x) => x.status === "failed");
-        line.textContent = s.finished ? ("last sync " + s.finished.replace("T", " ") + (fails.length ? " — FAILED: " + fails.map((x) => x.name + " (" + x.detail + ")").join("; ") : " ok")) : "";
-        line.className = fails.length ? "neg" : "muted";
-      }
+    async function loadSwing() {
+      try { [swData, swPos] = await Promise.all([fetch("/api/swing/suggestions").then((r) => r.json()), fetch("/api/swing/positions").then((r) => r.json())]); }
+      catch (e) { toast("Could not load swing data: " + e, "err"); return; }
+      if (!swData.available) { $("swValidation").className = "banner warn"; $("swValidation").textContent = "No suggestions yet — press Sync (tick “Retrain model” in ⚙ the first time)."; $("swCards").replaceChildren(el("div", "empty", "Nothing to show yet.")); return; }
+      renderTop(); renderCards();
+      if (EXPAND && window.__rows) { EXPAND = false; window.__rows.forEach((c) => view.open.add(c.symbol)); renderCards(); }
     }
-
-    $("btnSync").addEventListener("click", async () => {
-      try { await call("/api/sync/start", "POST", { retrain: $("optRetrain").checked, full_refresh: $("optFull").checked, intraday: $("optIntraday").checked }); }
-      catch (e) { alert(e.message); }
+    $("swSearch").addEventListener("input", (e) => { view.q = e.target.value; renderCards(); });
+    $("swSort").addEventListener("change", (e) => { view.sort = e.target.value; store.set("sort", view.sort); renderCards(); });
+    $("swToggleAll").addEventListener("click", () => {
+      const rows = window.__rows || [], allOpen = rows.every((c) => view.open.has(c.symbol));
+      rows.forEach((c) => allOpen ? view.open.delete(c.symbol) : view.open.add(c.symbol)); store.set("open", [...view.open]); renderCards();
+    });
+    $("swMode").querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
+      if (!swData || b.dataset.m === swData.mode) return;
+      if (b.dataset.m === "AUTO" && swData.auto_blockers.length) { toast("Auto is locked: " + swData.auto_blockers.join("; "), "warn"); return; }
+      try { await call("/api/mode/swing", "POST", { mode: b.dataset.m }); toast("Swing mode: " + b.dataset.m, "ok"); } catch (e) { toast(e.message, "err"); }
       loadSwing();
+    }));
+
+    // ---------------------------------------------------------------- sync with live progress
+    let syncTimer = null, wasRunning = false, dismissed = false, sawRun = false;
+    const ICON = { pending: "○", running: "◐", ok: "✓", failed: "✗" };
+    const secs = (a, b) => { const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+    function renderSync(s) {
+      const steps = s.steps || [], total = steps.length || 1, done = steps.filter((x) => x.status === "ok" || x.status === "failed").length, running = !!s.running;
+      const cur = steps.find((x) => x.status === "running"), failed = steps.filter((x) => x.status === "failed");
+      $("btnSync").disabled = running; $("btnSync").textContent = running ? "⟳ Syncing " + Math.min(done + 1, total) + "/" + total : "⟳ Sync";
+      const panel = $("syncPanel"), show = (running || (s.finished && !dismissed && sawRun)) && steps.length;
+      panel.classList.toggle("hidden", !show); panel.classList.toggle("done-ok", !running && s.ok === true); panel.classList.toggle("done-bad", !running && s.ok === false);
+      $("syncLine").textContent = !show && s.finished ? "last sync " + s.finished.slice(5, 16).replace("T", " ") + (s.ok ? " ✓" : " ✗") : "";
+      if (!show) return;
+      $("spTitle").textContent = running ? "Syncing — step " + Math.min(done + 1, total) + " of " + total + (cur ? " · " + cur.name : "") : (s.ok ? "Sync complete ✓" : "Sync finished with errors ✗ (" + failed.map((x) => x.name).join(", ") + ")");
+      $("spElapsed").textContent = secs(s.started, running ? new Date() : s.finished);
+      $("spBar").style.width = Math.round(((done + (running && cur ? 0.5 : 0)) / total) * 100) + "%";
+      const box = $("spSteps"); box.replaceChildren();
+      steps.forEach((x) => { const row = el("div", "sstep"); row.appendChild(el("span", "ic " + (x.status === "running" ? "run" : x.status), ICON[x.status] || "○")); row.appendChild(el("b", "", x.name));
+        row.appendChild(el("span", "mono muted", x.seconds != null ? x.seconds + "s" : "")); row.appendChild(el("span", x.status === "failed" ? "neg" : "muted", x.detail || "")); box.appendChild(row); });
+    }
+    async function pollSync() {
+      let s; try { s = await (await fetch("/api/sync/status")).json(); } catch (e) { syncTimer = setTimeout(pollSync, 3000); return; }
+      if (s.running) sawRun = true;
+      renderSync(s);
+      if (s.running) { wasRunning = true; syncTimer = setTimeout(pollSync, 1000); }
+      else { syncTimer = null; if (wasRunning) { wasRunning = false; toast(s.ok ? "Sync complete" : "Sync finished with errors — see the panel", s.ok ? "ok" : "err"); if (!$("swingTab").classList.contains("hidden")) loadSwing(); } }
+    }
+    $("spClose").addEventListener("click", () => { dismissed = true; $("syncPanel").classList.add("hidden"); });
+    $("btnSync").addEventListener("click", async () => {
+      dismissed = false; sawRun = true; $("btnSync").disabled = true; $("btnSync").textContent = "⟳ Starting…";
+      try { await call("/api/sync/start", "POST", { retrain: $("optRetrain").checked, full_refresh: $("optFull").checked, intraday: $("optIntraday").checked }); }
+      catch (e) { toast(e.message, "err"); $("btnSync").disabled = false; $("btnSync").textContent = "⟳ Sync"; return; }
+      if (syncTimer) clearTimeout(syncTimer); pollSync();
     });
     $("btnFlatten").addEventListener("click", async () => {
-      if (!confirm("Switch both tabs to MANUAL and cancel all pending entries? Open positions stay open.")) return;
-      try { alert(JSON.stringify(await call("/api/flatten_all", "POST"))); } catch (e) { alert(e.message); }
+      if (!(await confirmBox("Stop all automation?", ["Both tabs switch to MANUAL and every pending entry is cancelled.", "Open positions stay open — exit them explicitly."], "Stop auto", true))) return;
+      try { const r = await call("/api/flatten_all", "POST"); toast("Auto stopped · " + r.pending_cancelled + " pending cancelled · " + r.open_positions_remaining + " open remain", "ok"); } catch (e) { toast(e.message, "err"); }
       loadSwing();
     });
-    $("swMode").addEventListener("click", async () => {
-      const cur = $("swMode").textContent.includes("AUTO") ? "AUTO" : "MANUAL";
-      try { await call("/api/mode/swing", "POST", { mode: cur === "AUTO" ? "MANUAL" : "AUTO" }); } catch (e) { alert(e.message); }
-      loadSwing();
-    });
-    fetch("/api/sync/status").then((r) => r.json()).then(renderSync).catch(() => {});
+
+    // ---------------------------------------------------------------- boot + gentle auto-refresh
+    setInterval(() => { if (!document.hidden && !$("swingTab").classList.contains("hidden") && !wasRunning) loadSwing(); }, 60000);
+    showTab(new URLSearchParams(location.search).get("tab") || store.get("tab", "intraday"));
+    pollSync();
   })();
   </script>
 </body>

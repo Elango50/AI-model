@@ -358,8 +358,9 @@ async def swing_suggestions() -> dict[str, Any]:
 @app.get("/api/swing/positions")
 async def swing_positions() -> dict[str, Any]:
     from research.data import load_daily
-    from core.config import load_universe
-    d = load_daily([u.symbol for u in load_universe()])
+    from research.universe import swing_symbols
+    open_syms = [p["symbol"] for p in book.active()]
+    d = load_daily(open_syms) if open_syms else {}
     return {"summary": book.summary(), "open": book.mark_to_market(d), "history": book.positions(("CLOSED", "CANCELLED"))[:30],
             "pending": book.positions(("PENDING",)), "reconcile": store.get("reconcile"), "live_frozen": store.get("live_frozen", False)}
 

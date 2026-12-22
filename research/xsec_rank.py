@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from core.config import load_universe
+from .universe import swing_symbols
 from .costs import CostModel
 from .data import BENCH_NAME, EXTRAS, load_daily
 from .strategies import market_context, prepare
@@ -28,7 +28,7 @@ MKT_FEATS = ["nifty_ret20", "vix_level", "vix_chg5", "breadth50"]
 
 
 def build_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
-    uni = [u.symbol for u in load_universe()]
+    uni = swing_symbols()
     data = load_daily(uni)
     bench = data[BENCH_NAME]
     ctx = market_context(data)

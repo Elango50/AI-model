@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from core.config import load_universe
+from research.universe import swing_symbols
 from execution import modes
 from execution.reconcile import reconcile_live
 from execution.swing_book import SwingBook
@@ -40,11 +40,12 @@ def current_card_map(store_json_path=ss.OUT_JSON) -> tuple[dict[str, dict], str 
 
 
 def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any], intraday_hooks: dict[str, Callable[[], Any]] | None = None):
-    symbols = [u.symbol for u in load_universe()]
+    symbols = swing_symbols()
     gate = make_gate(store, broker_getter)
     hooks = intraday_hooks or {}
 
     def data(opts):
+        opts["_progress"]("downloading prices + global series (full 10y refresh takes ~1-2 min)" if opts.get("full_refresh") else "downloading latest bars for %d symbols" % len(symbols))
         if opts.get("full_refresh"):
             a, b = refresh_daily(symbols, 10), refresh_extras(10)
             return f"FULL refresh: {a['rows']} rows, {a['symbols']} symbols to {a['last']}; extras {b}"
@@ -52,17 +53,18 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
 
     def retrain(opts):
         from research import false_breakout
-        res = false_breakout.main()
+        res = false_breakout.main(progress=opts["_progress"])
         r = res["registry"]
         return f"challenger {r['version']}: {'PROMOTED' if r['promoted'] else 'kept champion'} ({r['reason']}); mean OOS AUC {res['mean_oos_auc']:.3f}"
 
     def suggestions(opts):
-        out = ss.build(ss._capital(), refresh=False, with_context=not opts.get("skip_context"), store=store)
+        out = ss.build(ss._capital(), refresh=False, with_context=not opts.get("skip_context"), store=store, progress=opts["_progress"])
         n_take = sum(c["decision"] == "TAKE_AT_OPEN" for c in out["suggestions"])
         return (f"as of {out['data_asof']}: {len(out['suggestions'])} cards ({n_take} take, {len(out['avoid'])} avoided); "
                 f"health {out['health']['status']}, drift {out['drift']['status']}, outcomes resolved {out['outcomes_resolved_now']}")
 
     def positions(opts):
+        opts["_progress"]("loading prices and replaying paper positions")
         d = load_daily(symbols)
         ss._drop_partial_bar(d)
         ev = book.process_paper(d)
@@ -97,6 +99,7 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
             return "no intraday hooks registered"
         parts = []
         for name, fn in hooks.items():
+            opts["_progress"](f"running {name}…")
             r = fn()
             parts.append(f"{name}: {'ok' if (isinstance(r, dict) and r.get('ok', True)) else r}")
         return "; ".join(parts)

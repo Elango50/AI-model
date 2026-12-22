@@ -94,7 +94,11 @@ def refresh_daily(symbols: list[str], years: int = 10, *, batch: int = 20, db_pa
 def load_daily(symbols: list[str] | None = None, *, db_path: Path | None = None) -> dict[str, pd.DataFrame]:
     """Return {symbol: OHLCV DataFrame indexed by date}; includes BENCH_NAME when stored."""
     con = _con(db_path)
-    df = con.execute("SELECT * FROM daily_bars ORDER BY symbol, d").df()
+    if symbols is None:
+        df = con.execute("SELECT * FROM daily_bars ORDER BY symbol, d").df()
+    else:
+        keep = sorted({*symbols, BENCH_NAME, *EXTRAS})
+        df = con.execute("SELECT * FROM daily_bars WHERE symbol IN (SELECT UNNEST(?)) ORDER BY symbol, d", [keep]).df()
     con.close()
     out: dict[str, pd.DataFrame] = {}
     for sym, g in df.groupby("symbol"):
