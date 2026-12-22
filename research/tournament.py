@@ -4,6 +4,8 @@ Run:  .venv\\Scripts\\python.exe -m research.tournament --refresh --years 10
 """
 from __future__ import annotations
 
+from core import clock
+
 import argparse
 import json
 from datetime import datetime
@@ -97,7 +99,7 @@ def run(years: int, refresh: bool, max_pos: int, notional: float) -> dict:
         results[st.name] = {"verdict": verdict, "fails": fails, "metrics": m, "folds": folds,
                             "live_params": best, "description": st.description}
     bh = equity_stats(bench["close"].pct_change().fillna(0.0))
-    reg = {"generated_at": datetime.now().isoformat(timespec="seconds"), "horizon": "swing",
+    reg = {"generated_at": clock.stamp(), "horizon": "swing",
            "data_range": [str(start.date()), str(end.date())], "symbols": len(feats),
            "round_trip_cost_pct": round(cost.total_fraction() * 100, 4), "gate": GATE,
            "n_trials": n_trials, "benchmark_buy_hold": bh,

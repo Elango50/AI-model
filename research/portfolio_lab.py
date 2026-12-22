@@ -7,6 +7,8 @@ Compared against: plain 12-1 style momentum (no ML), the equal-weight universe, 
 """
 from __future__ import annotations
 
+from core import clock
+
 import json
 from datetime import datetime
 from pathlib import Path
@@ -83,7 +85,7 @@ def run() -> dict:
     nb = bench["close"]
     nifty = pd.Series({d: float(nb.shift(-H).loc[d] / nb.loc[d] - 1) for d in s_ml.index if d in nb.index}).dropna()
     idx = s_ml.index.intersection(nifty.index)
-    res = {"generated_at": datetime.now().isoformat(timespec="seconds"), "H": H, "K": K, "target_vol": TARGET_VOL,
+    res = {"generated_at": clock.stamp(), "H": H, "K": K, "target_vol": TARGET_VOL,
            "round_trip_cost_pct": round(rt * 100, 3), "period": [str(pd.Timestamp(idx[0]).date()), str(pd.Timestamp(idx[-1]).date())],
            "avg_monthly_turnover_pct": round(float(np.mean([1 - len(set(a[0]) & set(b[0])) / K for a, b in zip(list(ml.values())[:-1], list(ml.values())[1:])]) * 100), 1),
            "nifty_buy_hold": _stats(nifty.loc[idx]), "universe_equal_weight": _stats(s_uni.loc[idx]),

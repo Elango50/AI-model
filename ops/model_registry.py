@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from datetime import datetime
+from core import clock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +53,7 @@ def promotion_decision(challenger_report: dict, champion_report: dict | None) ->
 
 def register(model_file: Path, report: dict, reg_dir: Path = REG_DIR) -> dict:
     """Store a new version and promote it if it qualifies. Returns {version, promoted, reason}."""
-    version = datetime.now().strftime("%Y%m%d_%H%M%S")
+    version = clock.tag()
     d = reg_dir / version
     d.mkdir(parents=True, exist_ok=True)
     shutil.copy2(model_file, d / "model.txt")
@@ -61,6 +61,6 @@ def register(model_file: Path, report: dict, reg_dir: Path = REG_DIR) -> dict:
     champ = current_champion(reg_dir)
     ok, reason = promotion_decision(report, champ["report"] if champ else None)
     if ok:
-        _champion_file(reg_dir).write_text(json.dumps({"version": version, "promoted_at": datetime.now().isoformat(timespec="seconds"),
+        _champion_file(reg_dir).write_text(json.dumps({"version": version, "promoted_at": clock.stamp(),
                                                        "reason": reason}), encoding="utf-8")
     return {"version": version, "promoted": ok, "reason": reason}

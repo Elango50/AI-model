@@ -11,6 +11,8 @@ import argparse
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+
+from core import clock
 from pathlib import Path
 from typing import Any
 
@@ -448,7 +450,7 @@ def run_backtest(
         },
         "folds": fold_reports,
         "portfolio": metrics,
-        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "created_at_utc": clock.stamp(),
     }
     return report, trades
 
@@ -474,7 +476,7 @@ def main() -> int:
     except (RuntimeError, ValueError) as exc:
         parser.error(str(exc))
 
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = clock.tag("%Y%m%dT%H%M%S")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report_path = args.output_dir / f"ai_ml_backtest_{run_id}.json"
     trades_path = args.output_dir / f"ai_ml_trades_{run_id}.csv"

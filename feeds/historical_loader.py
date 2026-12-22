@@ -104,7 +104,7 @@ def backfill_market_data(symbols: list[str], *, period_5m: str = "60d", db_path:
     )
 
     now_ist = clock.now_ist_or_none()
-    upd_date = now_ist.strftime("%Y-%m-%d") if now_ist is not None else "2026-12-20"
+    upd_date = now_ist.strftime("%Y-%m-%d") if now_ist is not None else "unverified"
 
     # 1) 5m bars normalized strictly to candle-CLOSE IST (+5 min from bar-open timestamp)
     bar_rows: list[dict[str, Any]] = []

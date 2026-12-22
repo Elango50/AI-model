@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import security
+from core import clock
 from core.screener_engine import CoPilotEngine
 from execution import modes, portfolio_risk
 from execution.swing_book import SwingBook
@@ -55,6 +56,12 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Nifty 100 Intraday Trading Cockpit", version="3.0.0", lifespan=lifespan)
+
+
+@app.exception_handler(clock.ClockUnverified)
+async def _clock_unverified(_request, exc):
+    # Market time is never taken from the local system clock; without a verified online reading actions are refused.
+    return JSONResponse(status_code=503, content={"detail": f"market clock unverified: {exc}"})
 API_TOKEN = security.install(app)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -353,8 +360,7 @@ def _pf() -> tuple[list[dict], list[float], float, dict[str, str]]:
 
 
 def _month_pnl() -> float:
-    from datetime import date
-    m = date.today().strftime("%Y-%m")
+    m = clock.today_ist().strftime("%Y-%m")
     r = store.query("SELECT COALESCE(SUM(net_pnl),0) s FROM swing_positions WHERE status='CLOSED' AND exit_date LIKE ?", [m + "%"])
     return float(r[0]["s"])
 
@@ -428,7 +434,7 @@ async def swing_exit(req: SwingExitReq) -> dict[str, Any]:
     df = load_daily([rows[0]["symbol"]]).get(rows[0]["symbol"])
     last = float(df["close"].iloc[-1]) if df is not None else rows[0]["entry_px"] or rows[0]["entry_limit"]
     if rows[0]["mode"] == "PAPER":
-        ok, msg = book.paper_exit(req.id, last, date.today().isoformat())
+        ok, msg = book.paper_exit(req.id, last, clock.today_ist().isoformat())
     else:
         b = _broker()
         if b is None or not getattr(b, "live_orders_armed", False):

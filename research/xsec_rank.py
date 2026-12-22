@@ -5,6 +5,8 @@ per date, market-direction gate, top-K long-only, weekly rebalance, full round-t
 """
 from __future__ import annotations
 
+from core import clock
+
 import json
 from datetime import datetime
 from pathlib import Path
@@ -122,7 +124,7 @@ def run() -> dict:
                 "max_dd_pct": round(float((eq / eq.cummax() - 1).min() * 100), 1),
                 "hit_rate_pct": round(float((s > 0).mean() * 100), 1)}
     gp = pd.Series([x[1] for x in res["ungated"]]) - pd.Series([x[1] for x in res["universe"]])
-    summary = {"generated_at": datetime.now().isoformat(timespec="seconds"), "H": H, "K": K,
+    summary = {"generated_at": clock.stamp(), "H": H, "K": K,
                "round_trip_cost_pct": round(cost * 100, 3), "mean_rank_IC": round(float(ic_all.mean()), 4),
                "IC_tstat_adj": round(ic_t, 2), "ic_positive_pct": round(float((ic_all > 0).mean() * 100), 1),
                "top_vs_universe_excess_per_period_pct": round(float(gp.mean() * 100), 3),

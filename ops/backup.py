@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from core import clock
 from pathlib import Path
 
 from .store import Store
@@ -13,14 +13,14 @@ KEEP = 30
 def snapshot(store: Store, dest: Path | None = None, keep: int = KEEP) -> str:
     dest = Path(dest) if dest else store.path.parent / "backups"
     dest.mkdir(parents=True, exist_ok=True)
-    target = dest / f"ops_{datetime.now():%Y%m%d_%H%M%S}.sqlite"
+    target = dest / f"ops_{clock.tag()}.sqlite"
     with store._lock:
         out = sqlite3.connect(str(target))
         try:
             store.con.backup(out)
         finally:
             out.close()
-    monthly = dest / f"archive_{datetime.now():%Y%m}.sqlite"     # one per month, never pruned (record retention)
+    monthly = dest / f"archive_{clock.tag('%Y%m')}.sqlite"     # one per month, never pruned (record retention)
     if not monthly.exists():
         import shutil
         shutil.copyfile(target, monthly)

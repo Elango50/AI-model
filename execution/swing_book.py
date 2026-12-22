@@ -8,6 +8,8 @@ an unprotected live position is reported loudly.
 from __future__ import annotations
 
 from datetime import datetime
+
+from core import clock
 from typing import Any, Callable, Protocol
 
 import pandas as pd
@@ -29,7 +31,7 @@ class Broker(Protocol):
 
 
 def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    return clock.stamp()
 
 
 def evaluate_open(df: pd.DataFrame, sig_idx: int, entry_limit: float, stop: float, target: float, maxhold: int,
@@ -89,7 +91,7 @@ class SwingBook:
         ok, why = gate(mode)
         if not ok:
             return False, why, None
-        today_s = datetime.now().date().isoformat()
+        today_s = clock.today_ist().isoformat()
         n_live = self.s.query("SELECT COUNT(*) n FROM swing_positions WHERE mode='LIVE' AND created LIKE ?", [today_s + "%"])[0]["n"]
         bad = portfolio_risk.order_guard(card, signal_date, mode, n_live, today_s) if mode == "LIVE" else []
         if bad:

@@ -12,6 +12,8 @@ import argparse
 import json
 import math
 from datetime import datetime
+
+from core import clock
 from pathlib import Path
 
 import lightgbm as lgb
@@ -62,7 +64,7 @@ def _validation_status() -> dict:
 
 
 def _drop_partial_bar(data: dict[str, pd.DataFrame]) -> str | None:
-    now = datetime.now(IST)
+    now = clock.now_ist()
     last = max(d.index[-1] for d in data.values())
     if last.date() >= now.date() and (now.hour, now.minute) < (15, 45):
         for k, d in data.items():
@@ -214,7 +216,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
         }
         (cards if decision != "AVOID" else watch).append(card)
     cards.sort(key=lambda c: (c["decision"] != "TAKE_AT_OPEN", -c["momentum_score"]))
-    out = {"generated_at": datetime.now(IST).isoformat(timespec="seconds"), "data_asof": str(asof.date()), "data_note": note,
+    out = {"generated_at": clock.stamp(), "data_asof": str(asof.date()), "data_note": note,
            "universe": "NIFTY 100 only", "capital": capital, "risk_per_trade_pct": RISK_PCT, "regime": regime,
            "validation": _validation_status(), "model": {"false_breakout_cutoff": cutoff, "recent_false_rate_30d": round(recent_false, 3),
                                                           "breadth50": round(breadth, 3), "oos_auc": round(rep.get("mean_oos_auc", 0), 3)},

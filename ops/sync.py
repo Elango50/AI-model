@@ -11,6 +11,8 @@ import time
 from datetime import datetime
 from typing import Any, Callable
 
+from core import clock
+
 from . import alerts, logging_setup
 from .store import Store
 
@@ -32,7 +34,7 @@ class SyncManager:
         if not self._lock.acquire(blocking=False):
             return False, "a sync is already running"
         plan = [s for s in self.steps if s[2](options)]
-        self._state = {"running": True, "current": 0, "started": datetime.now().isoformat(timespec="seconds"), "finished": None, "ok": None,
+        self._state = {"running": True, "current": 0, "started": clock.stamp(), "finished": None, "ok": None,
                        "options": options, "steps": [{"name": n, "status": "pending", "detail": "", "seconds": None} for n, _, _ in plan]}
         run = lambda: self._run(plan, options)  # noqa: E731
         if background:
@@ -63,7 +65,7 @@ class SyncManager:
                     self.log.exception("sync step failed", extra={"ctx": {"step": name}})
                     alerts.send(f"sync_{name}", f"sync step '{name}' failed: {e}", severity="ERROR", min_interval=900)
                 st["seconds"] = round(time.monotonic() - t0, 1)
-            self._state.update(ok=all_ok, finished=datetime.now().isoformat(timespec="seconds"))
+            self._state.update(ok=all_ok, finished=clock.stamp())
             self.store.execute("INSERT INTO sync_runs(started,finished,ok,options,steps) VALUES(?,?,?,?,?)",
                                [self._state["started"], self._state["finished"], int(all_ok), json.dumps(options), json.dumps(self._state["steps"])])
         finally:

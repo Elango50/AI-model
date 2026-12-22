@@ -7,6 +7,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from core import clock
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = ROOT / "data" / "ops.sqlite"
 
@@ -64,7 +66,7 @@ class Store:
     def audit(self, action: str, detail: str = "", ok: bool = True) -> None:
         from datetime import datetime
         self.execute("INSERT INTO audit_log(ts,action,detail,ok) VALUES(?,?,?,?)",
-                     [datetime.now().isoformat(timespec="seconds"), action, str(detail)[:500], int(ok)])
+                     [clock.stamp(), action, str(detail)[:500], int(ok)])
 
     # ---- append-only, hash-chained record of every idea shown (what was suggested, when, and why)
     def append_advice(self, asof: str, symbol: str, decision: str, payload: dict) -> bool:
@@ -78,7 +80,7 @@ class Store:
                 return False                     # unchanged re-run of the same day: do not duplicate
             prev = self.query("SELECT hash FROM advice_record ORDER BY id DESC LIMIT 1")
             prev_hash = prev[0]["hash"] if prev else "GENESIS"
-            ts = datetime.now().isoformat(timespec="seconds")
+            ts = clock.stamp()
             h = hashlib.sha256(f"{prev_hash}|{ts}|{asof}|{symbol}|{decision}|{digest}".encode()).hexdigest()
             self.execute("INSERT INTO advice_record(ts,asof,symbol,decision,payload,digest,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?)",
                          [ts, asof, symbol, decision, body, digest, prev_hash, h])

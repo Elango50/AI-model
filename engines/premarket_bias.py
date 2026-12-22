@@ -52,7 +52,9 @@ def generate_premarket_bias(
 ) -> dict[str, Any]:
     """Generate & cache the 08:30 AM Daily Bias & 'Stocks in Play' sheet in DuckDB."""
     now_ist = clock.now_ist_or_none()
-    td = now_ist.strftime("%Y-%m-%d") if now_ist is not None else "2026-12-20"
+    if now_ist is None:
+        return {"ok": False, "error": "market clock unverified - refusing to build the bias sheet on the local clock"}
+    td = now_ist.strftime("%Y-%m-%d")
 
     with MARKET_DB_LOCK:
         con = _connect(db_path)

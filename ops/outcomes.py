@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+
+from core import clock
 from typing import Any
 
 import numpy as np
@@ -22,7 +24,7 @@ def log_suggestions(store: Store, out: dict, model_version: str) -> int:
             "INSERT OR IGNORE INTO suggestion_log(asof,symbol,decision,state,p_false,level,entry,stop,target,model_version,created)"
             " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             [out["data_asof"], c["symbol"], c["decision"], c["state"], c.get("p_false_breakout"), c["breakout_level"],
-             p["entry_limit"], p["stop_loss"], p["target"], model_version, datetime.now().isoformat(timespec="seconds")])
+             p["entry_limit"], p["stop_loss"], p["target"], model_version, clock.stamp()])
         n += cur.rowcount
         store.append_advice(out["data_asof"], c["symbol"], c["decision"], {"card": c, "model_version": model_version, "regime": out.get("regime"),
                                                                           "validation": out.get("validation", {}).get("status"), "capital": out.get("capital")})
@@ -90,7 +92,7 @@ def _auc(y: np.ndarray, p: np.ndarray) -> float:
 
 def model_health(store: Store, cutoff: float, data_asof: str | None = None, today: datetime | None = None) -> dict[str, Any]:
     """OK | INSUFFICIENT_DATA | DEGRADED | STALE. DEGRADED blocks auto-entry and live routing."""
-    today = today or datetime.now()
+    today = today or clock.now_ist_naive()
     h: dict[str, Any] = {"status": "INSUFFICIENT_DATA", "checked": today.isoformat(timespec="seconds")}
     if data_asof and (today - datetime.fromisoformat(data_asof)).days > 5:
         h.update(status="STALE", detail=f"price data as of {data_asof} is more than 5 days old")

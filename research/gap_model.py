@@ -71,9 +71,8 @@ def walk_forward(first_test_year: int = 2020) -> tuple[pd.Series, dict]:
 
 def predict_next(today: pd.Timestamp | None = None) -> dict:
     """Expected NIFTY open vs the last close for the next India session (or today if it has not opened yet)."""
-    from datetime import datetime
-    import pytz
-    now = datetime.now(pytz.timezone("Asia/Kolkata"))
+    from core import clock
+    now = clock.now_ist()
     day = pd.Timestamp(today or now.date())
     base = load_daily([])[BENCH_NAME]
     last = base.index[-1]

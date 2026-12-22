@@ -147,6 +147,26 @@ def now_ist_naive() -> datetime:
     return now_ist().to_pydatetime().replace(tzinfo=None)
 
 
+def today_ist():
+    """Verified current market date (IST). Raises ClockUnverified; never reads the local clock."""
+    return now_ist().date()
+
+
+def stamp() -> str:
+    """ISO IST timestamp (seconds) for records/audit. Returns 'UNVERIFIED' rather than ever using the local clock."""
+    n = now_ist_or_none()
+    return n.strftime("%Y-%m-%dT%H:%M:%S") if n is not None else "UNVERIFIED"
+
+
+def tag(fmt: str = "%Y%m%d_%H%M%S") -> str:
+    """IST-based tag for file names / model versions; unique 'unsynced_xxxx' fallback if the clock is unverified."""
+    n = now_ist_or_none()
+    if n is not None:
+        return n.strftime(fmt)
+    import uuid
+    return f"unsynced_{uuid.uuid4().hex[:8]}"
+
+
 def hms() -> str:
     n = now_ist_or_none()
     return n.strftime("%H:%M:%S") if n is not None else "--:--:--"

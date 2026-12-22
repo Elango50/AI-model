@@ -116,7 +116,7 @@ def sync_scrip_master_to_duckdb(
         }
 
     now_ist = clock.now_ist_or_none()
-    upd_date = now_ist.strftime("%Y-%m-%d") if now_ist is not None else datetime.utcnow().strftime("%Y-%m-%d")
+    upd_date = now_ist.strftime("%Y-%m-%d") if now_ist is not None else "unverified"
 
     records = []
     sym2tok: dict[str, str] = {}

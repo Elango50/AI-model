@@ -8,7 +8,11 @@ IMPORTANT: none of this has point-in-time history, so it cannot be backtested.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date
+
+import pandas as pd
+
+from core import clock
 from typing import Any
 
 import yfinance as yf
@@ -35,13 +39,14 @@ def _one(sym: str) -> dict[str, Any]:
     try:
         cal = t.calendar or {}
         ed = [d for d in (cal.get("Earnings Date") or []) if isinstance(d, date)]
-        fut = [d for d in ed if d >= date.today()]
+        today = clock.today_ist()
+        fut = [d for d in ed if d >= today]
         if fut:
             out["next_earnings"] = str(min(fut))
-            out["earnings_in_days"] = (min(fut) - date.today()).days
+            out["earnings_in_days"] = (min(fut) - today).days
         xd = cal.get("Ex-Dividend Date")
-        if isinstance(xd, date) and xd >= date.today():
-            out["ex_div_in_days"] = (xd - date.today()).days
+        if isinstance(xd, date) and xd >= today:
+            out["ex_div_in_days"] = (xd - today).days
     except Exception as e:
         out["errors"].append(f"calendar:{type(e).__name__}")
     try:
@@ -54,7 +59,7 @@ def _one(sym: str) -> dict[str, Any]:
                 continue
             pub = str(c.get("pubDate") or "")
             try:
-                age = (datetime.now(timezone.utc) - datetime.fromisoformat(pub.replace("Z", "+00:00"))).days
+                age = (clock.now_ist() - pd.Timestamp(pub)).days
             except Exception:
                 age = 99
             if age > 7:

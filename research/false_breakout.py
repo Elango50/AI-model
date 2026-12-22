@@ -10,6 +10,8 @@ train year; model never sees the test period). Compare: all breakouts vs rule-fi
 """
 from __future__ import annotations
 
+from core import clock
+
 import json
 from datetime import datetime
 from pathlib import Path
@@ -210,7 +212,7 @@ def main(progress=None) -> dict:
             summarize("ml_false_bo_filter", ml, cal, start, n_trials, sr_var),
             summarize("rules_AND_ml", both, cal, start, n_trials, sr_var)]
     rejected = oos[~oos["ml_keep"]]
-    out = {"generated_at": datetime.now().isoformat(timespec="seconds"), "events": int(len(ev)),
+    out = {"generated_at": clock.stamp(), "events": int(len(ev)),
            "base_false_rate_pct": float(ev["false_bo"].mean() * 100),
            "mean_oos_auc": float(np.nanmean([f["auc_false"] for f in folds])), "folds": folds, "variants": rows,
            "rejected_false_rate_pct": float(rejected["false_bo"].mean() * 100),
