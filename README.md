@@ -32,7 +32,7 @@ Open **http://127.0.0.1:8000**.
 | **Execution** | PAPER simulation; gated Kotak MIS limit entries, protective SL orders, and broker-managed exits | `core/screener_engine.py`, `feeds/broker_bridge.py`, `app/main.py` |
 | **Data** | MOCK demo feed or Kotak ticks and historical bars; local DuckDB persistence | `feeds/`, `data/` |
 | **State** | SQLite position/trade ledger, daily risk lock, cooldown, and operator cockpit | `core/state_ledger.py`, `app/static/` |
-| **Legacy** | Earlier engine/config modules are retained but are not the active app path | `core/engine.py`, `config/settings.yaml` |
+| **Config** | `config/settings.yaml` holds server/logging/Kotak settings; `config/trading_config.yaml` holds all trading rules | `core/config.py` |
 
 ## Safety & Production Guardrails
 

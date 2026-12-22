@@ -21,4 +21,4 @@ Reviewer stance: "would I put money behind this?" Findings, what was fixed, and 
 5. **Cost realism for small capital.** At INR 1 lakh, fixed charges make marginal trades cost-negative (cards flag net R:R < 1.4). More capital per trade or fewer, larger positions improves net edge.
 6. **No live slippage tracking** (planned vs actual fill) until live fills exist.
 7. **FII/DII and results-quality data** are not wired (context layer is shadow only).
-8. Legacy `core/engine.py` / `config/settings.yaml` still present; GitHub CI never executed.
+8. Legacy engine and `cockpit.duckdb` removed (done); GitHub CI never executed.

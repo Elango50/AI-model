@@ -99,7 +99,6 @@ class ExecutionConfig(BaseModel):
 
 
 class StorageConfig(BaseModel):
-    duckdb_path: str = "data/cockpit.duckdb"
     log_file: str = "logs/cockpit.log"
 
 
@@ -141,11 +140,6 @@ class AppSettings(BaseModel):
     @property
     def models_path(self) -> Path:
         p = Path(self.ml.models_dir)
-        return p if p.is_absolute() else ROOT / p
-
-    @property
-    def duckdb_file(self) -> Path:
-        p = Path(self.storage.duckdb_path)
         return p if p.is_absolute() else ROOT / p
 
     @property

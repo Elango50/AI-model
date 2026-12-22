@@ -25,6 +25,7 @@ import duckdb
 
 from core import clock
 from core.config import DATA_DIR, load_settings, load_universe
+from feeds.scrip_master import MARKET_DB_PATH
 from core.ml_filter import MetaFilter
 from core.safety import _pid_alive, run_preflight_checks
 
@@ -63,35 +64,23 @@ def main() -> int:
     # 3. Online IST clock check
     clock.sync()
 
-    # 4. Read-only DuckDB snapshot (safe even if cockpit server is running if not locked)
-    db_stats: dict[str, int] | None = None
+    # 4. Market-data snapshot (read-only; skipped if a running Sync holds the file)
+    db_stats: dict | None = None
     edge_verdict = "NONE"
-    if settings.duckdb_file.exists():
+    if MARKET_DB_PATH.exists():
         try:
-            con = duckdb.connect(str(settings.duckdb_file), read_only=True)
-            db_stats = {}
-            for tbl in ("bars_1m", "bars_5m_hist", "daily_context", "signals", "trades", "ml_runs", "edge_lab_runs"):
-                try:
-                    db_stats[tbl] = int(con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0])
-                except Exception:
-                    db_stats[tbl] = 0
-            try:
-                row = con.execute("SELECT verdict FROM edge_lab_runs ORDER BY ts DESC LIMIT 1").fetchone()
-                if row and row[0]:
-                    edge_verdict = str(row[0])
-            except Exception:
-                pass
+            con = duckdb.connect(str(MARKET_DB_PATH), read_only=True)
+            n, sy, se, last = con.execute("SELECT COUNT(*), COUNT(DISTINCT symbol), COUNT(DISTINCT trade_date), MAX(trade_date) FROM bars_5m").fetchone()
+            db_stats = {"bars_5m": int(n), "symbols": int(sy), "sessions": int(se), "latest_day": str(last)}
             con.close()
         except Exception as e:
-            out("WARN", "duckdb_read", f"DB busy/locked ({type(e).__name__}) — check running cockpit")
-
-    if edge_verdict == "NONE":
-        ep = settings.models_path / "edge_lab_latest.json"
-        if ep.exists():
-            try:
-                edge_verdict = json.loads(ep.read_text(encoding="utf-8")).get("best_verdict", "NONE")
-            except Exception:
-                pass
+            out("WARN", "duckdb_read", f"market_data.duckdb busy/unreadable ({type(e).__name__}) - a Sync may be running")
+    rp = settings.models_path / "tb_ml_report.json"
+    if rp.exists():
+        try:
+            edge_verdict = "PASS" if json.loads(rp.read_text(encoding="utf-8")).get("promotion_status") == "PROMOTED" else "FAIL"
+        except Exception:
+            pass
 
     # 5. Lock check
     lock_file = DATA_DIR / "cockpit.lock"

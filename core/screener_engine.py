@@ -1906,9 +1906,8 @@ class CoPilotEngine:
         return res
 
     def run_ranker_train(self) -> dict[str, Any]:
-        from core.storage import DuckStore
-        from core.config import DATA_DIR
-        st = DuckStore(DATA_DIR / "cockpit.duckdb")
+        from engines.lgbm_ranker import MarketDataBars
+        st = MarketDataBars()           # maintained market_data.duckdb (Sync keeps it fresh), not the stale cockpit.duckdb copy
         try:
             res = train_friction_adjusted_ranker(st, cfg=self.cfg, symbols=self.symbols)
         finally:

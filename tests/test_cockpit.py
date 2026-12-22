@@ -13,14 +13,11 @@ import pandas as pd
 
 from core import clock
 from core.config import load_settings, load_universe, kotak_creds_status
-from core.edge_lab import run_edge_lab
-from core.engine import CockpitEngine
 from core.indicators import enrich_bars, evaluate_symbol
 from core.ml_filter import MetaFilter
 from core.ml_train import brier_np, fit_gbstump, fit_logreg, predict_model, roc_auc_np
 from core.risk import estimate_charges, pre_trade_check
 from core.safety import InstanceLock, load_state_file, run_preflight_checks, save_state_atomic
-from core.storage import DuckStore
 from feeds.bar_builder import BarBuilder
 
 
@@ -161,37 +158,6 @@ class TestCockpitCore(unittest.TestCase):
             lk.release()
             self.assertFalse(lk.path.exists())
 
-    def test_engine_paper_lifecycle_and_recovery(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            ts = self.settings.model_copy(deep=True)
-            ts.storage.duckdb_path = str(Path(tmp) / "eng.duckdb")
-            ts.storage.log_file = str(Path(tmp) / "eng.log")
-
-            eng = CockpitEngine(ts, self.universe, auto_load_real=False)
-            eng._seed_sim_history()
-            eng.scan_once()
-            ok, msg = eng.manual_order("RELIANCE", "BUY")
-            self.assertTrue(ok, msg)
-            self.assertIn("RELIANCE", eng.positions)
-            eng.shutdown()
-            for h in list(eng._log.handlers):
-                h.close()
-                eng._log.removeHandler(h)
-
-            # Re-open engine on same DB/state and verify crash recovery!
-            eng2 = CockpitEngine(ts, self.universe, auto_load_real=False)
-            self.assertIn("RELIANCE", eng2.positions)
-            ok_c, msg_c = eng2.close_position("RELIANCE", reason="TEST_CLOSE")
-            self.assertTrue(ok_c, msg_c)
-            self.assertEqual(len(eng2.store.recent_trades(limit=10)), 1)
-            self.assertFalse(eng2.set_mode(exec_mode="LIVE", confirm_phrase="WRONG")[0])
-            pf = eng2.preflight_report(check_ip=False)
-            self.assertIn(pf["overall"], ("GO", "WARN", "NO-GO"))
-            eng2.shutdown()
-            for h in list(eng2._log.handlers):
-                h.close()
-                eng2._log.removeHandler(h)
-
     def test_ml_filter_shadow_vs_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             mf = MetaFilter(self.settings.ml, Path(tmp))
@@ -202,15 +168,15 @@ class TestCockpitCore(unittest.TestCase):
             self.assertFalse(mf.should_allow(0.40)[0])
             self.assertTrue(mf.should_allow(0.70)[0])
 
-    def test_duckstore_migrations_and_preflight(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            st = DuckStore(Path(tmp) / "m.duckdb")
-            stats = st.stats()
-            for k in ("bars_1m", "bars_5m_hist", "signals", "trades", "events"):
-                self.assertIn(k, stats)
-            pf = run_preflight_checks(self.settings, db_stats=stats, ml_loaded=False, edge_verdict="FAIL", lock_held=True)
-            self.assertEqual(pf["overall"], "WARN")
-            st.close()
+    def test_preflight_market_data_and_model_gate(self) -> None:
+        stats = {"bars_5m": 1000, "symbols": 100, "sessions": 60, "latest_day": "2026-12-22"}
+        pf = run_preflight_checks(self.settings, db_stats=stats, ml_loaded=False, edge_verdict="FAIL", lock_held=True)
+        names = {c["name"]: c["status"] for c in pf["checks"]}
+        self.assertEqual(names["Market Data Store"], "OK")
+        self.assertEqual(names["Intraday Model Gate"], "WARN")
+        self.assertEqual(pf["overall"], "WARN")
+        empty = run_preflight_checks(self.settings, db_stats={"bars_5m": 0}, ml_loaded=True, edge_verdict="PASS", lock_held=True)
+        self.assertEqual({c["name"]: c["status"] for c in empty["checks"]}["Market Data Store"], "WARN")
 
 
 if __name__ == "__main__":

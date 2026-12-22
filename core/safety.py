@@ -165,12 +165,12 @@ def run_preflight_checks(
         else f"Missing for live: {', '.join(kc['missing'])} (PAPER/yfinance unaffected)",
     )
 
-    # 5. DuckDB data readiness
+    # 5. Market-data readiness (data/market_data.duckdb)
     if db_stats:
         add(
-            "DuckDB Storage",
-            "OK" if db_stats.get("bars_5m_hist", 0) > 0 else "WARN",
-            f"1m={db_stats.get('bars_1m', 0)}, 5m_hist={db_stats.get('bars_5m_hist', 0)}, trades={db_stats.get('trades', 0)}",
+            "Market Data Store",
+            "OK" if db_stats.get("bars_5m", 0) > 0 else "WARN",
+            f"5m_bars={db_stats.get('bars_5m', 0)}, symbols={db_stats.get('symbols', 0)}, sessions={db_stats.get('sessions', 0)}, latest={db_stats.get('latest_day', '-')}",
         )
 
     # 6. ML Meta-Filter
@@ -182,7 +182,7 @@ def run_preflight_checks(
 
     # 7. Edge Lab Holdout promotion verdict
     add(
-        "Edge Lab OOS Gate",
+        "Intraday Model Gate",
         "OK" if edge_verdict == "PASS" else "WARN",
         f"Holdout verdict: {edge_verdict}" + (" (keep live trading OFF until PASS)" if edge_verdict != "PASS" else ""),
     )

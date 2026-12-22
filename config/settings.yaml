@@ -60,7 +60,6 @@ execution:
   kotak_product: "MIS"
 
 storage:
-  duckdb_path: "data/cockpit.duckdb"
   log_file: "logs/cockpit.log"
 
 ollama:

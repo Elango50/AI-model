@@ -19,7 +19,6 @@ from core import clock
 from core.config import ROOT
 from core.cost_tax_gate import CostTaxGate, load_trading_config
 from core.ml_train import brier_np, fit_gbstump, predict_model, roc_auc_np
-from core.storage import DuckStore
 
 try:
     import lightgbm as _lgb  # type: ignore
@@ -56,8 +55,39 @@ def _compute_rsi14(closes: np.ndarray) -> np.ndarray:
     return (100.0 - (100.0 / (1.0 + rs))).fillna(50.0).to_numpy(dtype=float)
 
 
+class MarketDataBars:
+    """Adapter exposing market_data.duckdb `bars_5m` (the maintained, 100+ symbol store that Sync refreshes)
+    in the shape the ranker expects. Replaces the older cockpit.duckdb copy, which was stale and 50 symbols only."""
+
+    def __init__(self, db_path: Path | None = None):
+        self.db_path = db_path
+
+    def load_bars_5m_hist(self) -> pd.DataFrame:
+        from feeds.scrip_master import MARKET_DB_PATH, market_db_conn
+        p = Path(self.db_path) if self.db_path else MARKET_DB_PATH
+        if not p.exists():
+            return pd.DataFrame()
+        with market_db_conn(p, read_only=True) as con:
+            df = con.execute(
+                """
+                WITH d AS (
+                    SELECT symbol, trade_date, arg_max(close, candle_close_ist) AS day_close FROM bars_5m GROUP BY 1, 2
+                ), p AS (
+                    SELECT symbol, trade_date, LAG(day_close) OVER (PARTITION BY symbol ORDER BY trade_date) AS prev_close FROM d
+                )
+                SELECT b.trade_date, b.candle_close_ist AS ts, b.symbol, b.open, b.high, b.low, b.close, b.volume, p.prev_close
+                FROM bars_5m b JOIN p USING (symbol, trade_date)
+                ORDER BY b.trade_date, b.symbol, ts
+                """
+            ).df()
+        return df
+
+    def close(self) -> None:
+        return None
+
+
 def train_friction_adjusted_ranker(
-    store: DuckStore,
+    store: "MarketDataBars",
     *,
     cfg: dict[str, Any] | None = None,
     out_path: Path | None = None,
@@ -70,7 +100,7 @@ def train_friction_adjusted_ranker(
     if symbols is not None:
         df = df[df["symbol"].isin(symbols)]
     if df.empty:
-        return {"ok": False, "error": "No 5m history in DuckDB"}
+        return {"ok": False, "error": "No 5m history in market_data.duckdb"}
 
     df = df.copy()
     df["ts"] = pd.to_datetime(df["ts"])

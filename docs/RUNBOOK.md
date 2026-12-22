@@ -39,4 +39,4 @@ broker. With a promoted strategy, trade 1 share: entry fill -> stop placed -> ca
 - Intraday ML lacks history (yfinance 5m limit); Kotak historical backfill is the fix.
 - News/sentiment/fundamentals are live-only and unvalidated; they can veto (results within 3 days, severe headlines) but never add conviction.
 - FII/DII flows are not wired in (no reliable programmatic source selected).
-- Legacy `core/engine.py` + `config/settings.yaml` remain because tests/preflight still import them.
+- Legacy engine, `cockpit.duckdb` and the old training pipeline were removed; `data/market_data.duckdb` is the single intraday store. A final copy of the old file is at `data/backups/legacy_cockpit_duckdb_final.duckdb`.
