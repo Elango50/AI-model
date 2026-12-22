@@ -105,7 +105,7 @@
     "WIPRO",
     "ZYDUSLIFE"
   ],
-  "trained_at_ist": "2026-12-22T13:15:16.746250153+05:30",
+  "trained_at_ist": "2026-12-22T13:35:39.144250154+05:30",
   "samples": 3825,
   "sessions": 62,
   "date_range": [
@@ -123,28 +123,28 @@
     0.523,
     0.543,
     0.532,
-    0.517
+    0.511
   ],
-  "oos_auc": 0.517,
-  "promotion_holdout_auc": 0.522,
-  "oos_auc_lgb": 0.515,
-  "oos_auc_lr": 0.52,
+  "oos_auc": 0.515,
+  "promotion_holdout_auc": 0.516,
+  "oos_auc_lgb": 0.513,
+  "oos_auc_lr": 0.518,
   "oos_brier": 0.251,
   "mfe_pred_corr": 0.054,
   "unfiltered_oos": {
     "trades": 2527,
-    "win_rate": 49.1,
-    "pf": 1.1,
-    "exp_r": 0.032,
-    "total_r": 79.94,
-    "max_dd_r": 33.63
+    "win_rate": 48.9,
+    "pf": 1.08,
+    "exp_r": 0.026,
+    "total_r": 65.82,
+    "max_dd_r": 40.51
   },
   "top20_er_oos": {
     "trades": 506,
-    "win_rate": 53.4,
-    "pf": 1.35,
-    "exp_r": 0.093,
-    "total_r": 46.83,
+    "win_rate": 52.8,
+    "pf": 1.29,
+    "exp_r": 0.079,
+    "total_r": 39.89,
     "max_dd_r": 14.0
   },
   "best_filtered_threshold": 0.52,
@@ -158,11 +158,11 @@
   },
   "best_filtered_oos": {
     "trades": 107,
-    "win_rate": 43.9,
-    "pf": 0.58,
-    "exp_r": -0.124,
-    "total_r": -13.27,
-    "max_dd_r": 13.27
+    "win_rate": 42.1,
+    "pf": 0.51,
+    "exp_r": -0.147,
+    "total_r": -15.75,
+    "max_dd_r": 15.75
   },
   "threshold_selection_period": {
     "from": "2026-10-26",
@@ -245,24 +245,24 @@
   },
   "promotion_status": "RESEARCH_ONLY",
   "feature_importance_pct": {
-    "breadth_aligned": 20.4,
-    "range_ratio": 9.9,
-    "atr_pct": 6.2,
-    "gap_aligned_pct": 6.0,
-    "ret1_aligned": 5.4,
-    "orb_width_pct": 5.4,
-    "ret3_aligned": 5.2,
-    "close_pos_in_bar": 5.1,
-    "rvol": 4.7,
-    "minutes_from_open": 4.6,
-    "rsi14_aligned": 4.3,
-    "lower_wick_ratio": 3.9,
-    "ema_spread_atr": 3.8,
-    "orb_break_atr": 3.5,
-    "vwap_dist_aligned": 3.5,
-    "ret6_aligned": 2.8,
-    "upper_wick_ratio": 2.8,
-    "vol_trend_3_vs_10": 2.5,
+    "breadth_aligned": 19.0,
+    "range_ratio": 9.6,
+    "gap_aligned_pct": 6.6,
+    "atr_pct": 6.6,
+    "ret1_aligned": 6.5,
+    "rvol": 5.3,
+    "close_pos_in_bar": 5.3,
+    "orb_width_pct": 5.1,
+    "ret3_aligned": 5.1,
+    "minutes_from_open": 5.1,
+    "ema_spread_atr": 4.3,
+    "rsi14_aligned": 3.9,
+    "lower_wick_ratio": 3.5,
+    "orb_break_atr": 3.3,
+    "vwap_dist_aligned": 3.2,
+    "ret6_aligned": 2.6,
+    "upper_wick_ratio": 2.6,
+    "vol_trend_3_vs_10": 2.2,
     "setup_code": 0.0
   },
   "logreg": {
@@ -309,27 +309,27 @@
       0.48605687729541175
     ],
     "w": [
-      0.07036187264980548,
-      -0.11261890728090404,
-      -0.09426018268244889,
-      -0.002502365390650421,
-      0.06661198503365588,
-      0.05741313214988591,
-      0.021750500155687705,
-      0.02861482943884464,
-      0.059608125114908005,
-      -0.05632226150721087,
-      -0.055686003746568874,
-      -0.15188370600365014,
-      0.22523678142204956,
-      -0.03147416885479818,
-      -0.05507818856164951,
-      -0.05106993226569127,
-      0.07047682309738929,
-      -0.08102514770553512,
-      -0.019264805914961533
+      0.0706723760080304,
+      -0.10925929612076736,
+      -0.09495180698835476,
+      0.0022958207050006382,
+      0.060616153286844644,
+      0.06317566992394479,
+      0.013840153750871274,
+      0.03029556008980324,
+      0.059906040663790766,
+      -0.058181765774413995,
+      -0.05918441017274837,
+      -0.14521032814064852,
+      0.2165160874402575,
+      -0.03376959082152115,
+      -0.050790474751800055,
+      -0.04909655446044023,
+      0.07816373045519842,
+      -0.07162215974826022,
+      -0.02062005222082169
     ],
-    "b": -0.04899842620897182
+    "b": -0.05532015494799979
   },
   "feature_cols": [
     "rvol",
@@ -359,6 +359,6 @@
   "defaults": {
     "mfe_r_median": 0.59,
     "mae_r_p80": 1.01,
-    "p_win_base": 0.488
+    "p_win_base": 0.487
   }
 }

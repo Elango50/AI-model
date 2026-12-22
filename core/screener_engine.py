@@ -1498,6 +1498,16 @@ class CoPilotEngine:
             self._log("WARN", "LIVE", "LIVE order execution ARMED for current session")
         return ok, msg
 
+    @property
+    def live_orders_armed(self) -> bool:
+        """Armed only if BOTH the engine flag and the broker bridge agree (a reconnect resets the bridge, so it can never look armed when it is not)."""
+        return bool(getattr(self, "_armed", False) and getattr(self, "kotak", None) is not None
+                    and getattr(self.kotak, "live_orders_armed", False))
+
+    @live_orders_armed.setter
+    def live_orders_armed(self, value: bool) -> None:
+        self._armed = bool(value)
+
     def disarm_live(self) -> tuple[bool, str]:
         pos = self.ledger.get_state().get("active_position")
         if pos and pos.get("mode") in ("LIVE", "EXTERNAL_SYNC"):
@@ -1976,6 +1986,7 @@ class CoPilotEngine:
             if self.kotak:
                 self.kotak.stop_streams()
             self.kotak = bridge
+            self._armed = False          # a fresh login is always disarmed
             self.feed_mode = "KOTAK"
         # Evaluate preview cards from real data (live backfilled or DuckDB last completed session)
         if backfilled or preview_td:
@@ -2046,6 +2057,7 @@ class CoPilotEngine:
                 self.kotak.stop_streams()
             self.kotak = None
             self.feed_mode = "MOCK"
+            self._armed = False
         self.candle_source = "MOCK"
         self._seeded_session_date = ""
         self.candles.seed(self.mock.seed_5m_history(bars_count=20))

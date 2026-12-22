@@ -56,7 +56,7 @@ def test_auto_takes_best_card_once_per_bar_as_paper(eng):
 def test_auto_goes_live_only_when_armed_and_never_retries_a_refused_live_order(eng):
     live = []
     eng.trade_cards = [_card("INFY", 85), _card("TCS", 70)]
-    eng.live_orders_armed = True
+    eng.kotak = type("B", (), {"live_orders_armed": True, "connected": True})(); eng.live_orders_armed = True
     eng.live_enter = lambda *a, **k: live.append(a[0]) or (False, "Model has not approved LIVE entry")
     eng.paper_enter = lambda *a, **k: pytest.fail("armed AUTO must not silently fall back to paper")
     eng.candles.metrics = lambda s: {"last_tick_age_s": 0.5}
@@ -69,7 +69,7 @@ def test_auto_disengages_on_critical(eng):
     off = []
     eng.auto_off_fn = lambda why: off.append(why)
     eng.trade_cards = [_card("INFY", 85)]
-    eng.live_orders_armed = True
+    eng.kotak = type("B", (), {"live_orders_armed": True, "connected": True})(); eng.live_orders_armed = True
     eng.live_enter = lambda *a, **k: (True, "CRITICAL: protective stop failed")
     eng.candles.metrics = lambda s: {"last_tick_age_s": 0.5}
     _prep(eng)
@@ -84,3 +84,15 @@ def test_stale_feed_blocks(eng):
     eng.last_tick_mono = __import__("time").monotonic() - 999
     eng._auto_intraday_step(datetime.now())
     assert eng._calls and eng._calls[0][0] == "auto.intraday.skip"
+
+
+def test_armed_state_follows_the_bridge(eng):
+    class B:
+        live_orders_armed = True
+    eng.kotak = B()
+    eng.live_orders_armed = True
+    assert eng.live_orders_armed is True
+    eng.kotak.live_orders_armed = False          # e.g. reconnect reset the bridge
+    assert eng.live_orders_armed is False        # engine must not claim armed
+    eng.kotak = None
+    assert eng.live_orders_armed is False
