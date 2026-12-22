@@ -210,7 +210,8 @@ def test_auto_requires_everything():
     assert modes.auto_blockers("swing", promoted=True, health="OK", data_fresh=True) == []
     b = modes.auto_blockers("swing", promoted=False, health="DEGRADED", data_fresh=False)
     assert len(b) == 3
-    assert any("not implemented" in x for x in modes.auto_blockers("intraday", promoted=True, health="OK", data_fresh=True))
+    assert any("Kotak price feed" in x for x in modes.auto_blockers("intraday", promoted=False, health="INSUFFICIENT_DATA", data_fresh=True, live_feed=False))
+    assert modes.auto_blockers("intraday", promoted=False, health="INSUFFICIENT_DATA", data_fresh=True, live_feed=True) == []
 
 
 def test_set_mode_persists_only_when_allowed(store):
@@ -318,3 +319,14 @@ def test_api_requires_token_and_blocks_foreign_host_and_origin():
         with c.websocket_connect("/ws/cockpit"):
             pass
     assert "cockpit_live_orders_armed" in c.get("/api/metrics").text
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _old_bars_are_not_stale(monkeypatch):
+    """These tests replay 2025 bars; the staleness guard is covered in test_compliance."""
+    from execution import portfolio_risk
+    real = portfolio_risk.profile()
+    monkeypatch.setattr(portfolio_risk, "profile", lambda: {**real, "max_card_age_days": 1e9})

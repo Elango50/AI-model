@@ -180,7 +180,8 @@ def test_sqlite_state_recovery_partial_fill_cooldown_and_daily_lock() -> None:
         led2.enter_trade({"symbol": "SBIN", "side": "BUY", "qty": 100, "entry_price": 800.0, "sl_price": 790.0, "target_price": 830.0}, t0 + timedelta(minutes=20))
         res2 = led2.close_active_trade(782.0, t0 + timedelta(minutes=30), "SL")
         assert res2["state"]["phase"] == "LOCKED_FOR_DAY"
-        assert led2.fy_summary(indian_fy_label(t0))["trades"] == 2
+        fs = led2.fy_summary(indian_fy_label(t0))
+        assert fs["trades"] == 0 and fs["paper_trades"] == 2          # simulated trades never enter tax figures
         led2.close()
 
 

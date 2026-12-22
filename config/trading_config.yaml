@@ -62,3 +62,29 @@ ollama:
 # saved intraday models record their training universe).
 universe:
   exclude: ["BSE"]
+
+# Swing portfolio-level risk (applies to PAPER and LIVE entries; per-card sizing alone ignores concentration).
+swing_risk:
+  max_positions: 6               # concurrent active swing positions/orders
+  max_per_sector: 2              # concurrent positions in one sector
+  max_open_risk_pct: 3.0         # sum of (entry-stop)*qty over active positions, % of capital ("portfolio heat")
+  max_deployed_pct: 80.0         # capital in active positions, % of capital
+  drawdown_lock_pct: 5.0         # lock NEW entries if closed-book net P&L is this far below its peak (% of capital)
+  max_adv_participation_pct: 1.0 # order size cap as % of 20-day average daily volume
+
+# Personal risk profile (a documented limit set; enforced on every swing entry).
+risk_profile:
+  max_monthly_loss_pct: 6.0      # lock NEW swing entries if this calendar month's closed P&L is below -X% of capital
+  max_live_orders_per_day: 10    # hard cap on live swing orders per day (fat-finger / runaway guard)
+  max_card_age_days: 4           # refuse to trade an idea whose data is older than this (calendar days)
+  max_entry_vs_close_pct: 3.0    # refuse an entry limit more than X% above the idea's reference close
+
+# Delivery (CNC) swing tax ESTIMATE. Rates are assumptions, not tax advice - verify for your assessment year.
+tax_swing:
+  stcg_rate_pct: 20.0            # short-term capital gain on listed equity (holding <= 12 months)
+  cess_pct: 4.0
+
+# Extend the universe block above: names to never suggest (ASM/GSM/T2T/surveillance, personal restrictions)
+# Edit this list by hand from the NSE ASM/GSM lists; the series check below handles trade-for-trade (BE/BZ) automatically.
+restricted:
+  symbols: []

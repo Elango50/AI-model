@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS swing_positions (
   qty INTEGER NOT NULL, entry_limit REAL NOT NULL, stop REAL NOT NULL, target REAL NOT NULL, max_hold INTEGER NOT NULL,
   signal_date TEXT NOT NULL, created TEXT NOT NULL, entry_date TEXT, entry_px REAL, exit_date TEXT, exit_px REAL,
   exit_reason TEXT, net_pnl REAL, charges REAL, broker_entry_id TEXT, broker_sl_id TEXT, broker_exit_id TEXT, exit_due TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS advice_record (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, asof TEXT NOT NULL, symbol TEXT NOT NULL, decision TEXT NOT NULL,
+  payload TEXT NOT NULL, digest TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, action TEXT NOT NULL, detail TEXT, ok INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sync_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, started TEXT NOT NULL, finished TEXT, ok INTEGER, options TEXT, steps TEXT);
 """
@@ -55,6 +60,41 @@ class Store:
     def put(self, key: str, value: Any) -> None:
         self.execute("INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                      [key, json.dumps(value)])
+
+    def audit(self, action: str, detail: str = "", ok: bool = True) -> None:
+        from datetime import datetime
+        self.execute("INSERT INTO audit_log(ts,action,detail,ok) VALUES(?,?,?,?)",
+                     [datetime.now().isoformat(timespec="seconds"), action, str(detail)[:500], int(ok)])
+
+    # ---- append-only, hash-chained record of every idea shown (what was suggested, when, and why)
+    def append_advice(self, asof: str, symbol: str, decision: str, payload: dict) -> bool:
+        import hashlib
+        from datetime import datetime
+        body = json.dumps(payload, sort_keys=True, default=str)
+        digest = hashlib.sha256(body.encode()).hexdigest()
+        with self._lock:
+            last_same = self.query("SELECT digest FROM advice_record WHERE asof=? AND symbol=? ORDER BY id DESC LIMIT 1", [asof, symbol])
+            if last_same and last_same[0]["digest"] == digest:
+                return False                     # unchanged re-run of the same day: do not duplicate
+            prev = self.query("SELECT hash FROM advice_record ORDER BY id DESC LIMIT 1")
+            prev_hash = prev[0]["hash"] if prev else "GENESIS"
+            ts = datetime.now().isoformat(timespec="seconds")
+            h = hashlib.sha256(f"{prev_hash}|{ts}|{asof}|{symbol}|{decision}|{digest}".encode()).hexdigest()
+            self.execute("INSERT INTO advice_record(ts,asof,symbol,decision,payload,digest,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?)",
+                         [ts, asof, symbol, decision, body, digest, prev_hash, h])
+            return True
+
+    def verify_advice(self) -> dict:
+        """Recompute the chain; any edited/deleted row breaks it."""
+        import hashlib
+        prev, n = "GENESIS", 0
+        for r in self.query("SELECT * FROM advice_record ORDER BY id"):
+            dg = hashlib.sha256(r["payload"].encode()).hexdigest()
+            h = hashlib.sha256(f"{prev}|{r['ts']}|{r['asof']}|{r['symbol']}|{r['decision']}|{dg}".encode()).hexdigest()
+            if dg != r["digest"] or r["prev_hash"] != prev or h != r["hash"]:
+                return {"ok": False, "records": n, "broken_at_id": r["id"]}
+            prev, n = r["hash"], n + 1
+        return {"ok": True, "records": n, "broken_at_id": None}
 
     def close(self) -> None:
         with self._lock:

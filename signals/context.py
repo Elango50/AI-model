@@ -28,7 +28,7 @@ def _score_text(txt: str) -> tuple[int, bool]:
 
 
 def _one(sym: str) -> dict[str, Any]:
-    out: dict[str, Any] = {"symbol": sym, "earnings_in_days": None, "next_earnings": None, "headlines": [],
+    out: dict[str, Any] = {"symbol": sym, "earnings_in_days": None, "next_earnings": None, "ex_div_in_days": None, "headlines": [],
                            "sentiment_shadow": None, "severe_news": False, "rev_growth_yoy_pct": None,
                            "profit_growth_yoy_pct": None, "errors": []}
     t = yf.Ticker(f"{sym}.NS")
@@ -39,6 +39,9 @@ def _one(sym: str) -> dict[str, Any]:
         if fut:
             out["next_earnings"] = str(min(fut))
             out["earnings_in_days"] = (min(fut) - date.today()).days
+        xd = cal.get("Ex-Dividend Date")
+        if isinstance(xd, date) and xd >= date.today():
+            out["ex_div_in_days"] = (xd - date.today()).days
     except Exception as e:
         out["errors"].append(f"calendar:{type(e).__name__}")
     try:

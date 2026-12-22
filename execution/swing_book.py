@@ -13,6 +13,7 @@ from typing import Any, Callable, Protocol
 import pandas as pd
 
 from ops import alerts
+from . import portfolio_risk
 from ops.store import Store
 from research.costs import CostModel
 
@@ -88,6 +89,11 @@ class SwingBook:
         ok, why = gate(mode)
         if not ok:
             return False, why, None
+        today_s = datetime.now().date().isoformat()
+        n_live = self.s.query("SELECT COUNT(*) n FROM swing_positions WHERE mode='LIVE' AND created LIKE ?", [today_s + "%"])[0]["n"]
+        bad = portfolio_risk.order_guard(card, signal_date, mode, n_live, today_s) if mode == "LIVE" else []
+        if bad:
+            return False, "order guard: " + "; ".join(bad), None
         p = card["plan"]
         if int(p["qty"]) < 1:
             return False, "quantity is 0 at current capital/risk budget", None

@@ -243,18 +243,35 @@ class KotakNeoV3Bridge:
         self.tok2sym = {v: k for k, v in self.sym2tok.items()}
         return list(res.get("missing", []))
 
-    def fetch_today_5m_backfill(self, trade_date: str) -> dict[str, list[dict[str, Any]]]:
+    @staticmethod
+    def _rate_limited(r: Any) -> bool:
+        t = str(r).lower()
+        return "429" in t or "rate limit" in t or "too many" in t
+
+    def fetch_today_5m_backfill(self, trade_date: str, symbols: list[str] | None = None) -> dict[str, list[dict[str, Any]]]:
+        """Today's 5m bars per symbol. Kotak rate-limits hard: pace requests and retry 429s with backoff
+        (previously rate-limited symbols were silently skipped, leaving ~70% of the universe empty)."""
         if not self.client or not self.sym2tok:
             return {}
         out: dict[str, list[dict[str, Any]]] = {}
         for sym, tok in self.sym2tok.items():
+            if symbols is not None and sym not in symbols:
+                continue
             try:
-                r = self.client.historical_data(
-                    neosymbol=f"{self.segment}|{tok}",
-                    interval="5min",
-                    from_date=trade_date,
-                    to_date=trade_date,
-                )
+                r = None
+                for attempt in range(4):
+                    try:
+                        r = self.client.historical_data(
+                            neosymbol=f"{self.segment}|{tok}",
+                            interval="5min",
+                            from_date=trade_date,
+                            to_date=trade_date,
+                        )
+                    except Exception as e:  # noqa: BLE001
+                        r = str(e)
+                    if not self._rate_limited(r):
+                        break
+                    time.sleep(2.0 * (attempt + 1))
                 candles = r.get("data", {}).get("candles") if isinstance(r, dict) else None
                 if not candles:
                     continue

@@ -13,7 +13,7 @@ import time
 from collections import deque
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
@@ -282,6 +282,11 @@ class CoPilotEngine:
         self.live_orders_armed = False
         self.candle_source = "MOCK"
         self._seeded_session_date = ""
+        # Intraday AUTO hooks (wired by app.main). Defaults keep AUTO off, e.g. in tests.
+        self.auto_mode_fn: Callable[[], bool] = lambda: False
+        self.auto_audit_fn: Callable[..., None] = lambda action, detail, ok=True: None
+        self.auto_off_fn: Callable[[str], None] = lambda why: None
+        self._auto_last_bucket: datetime | None = None
 
         self._load_hist_closes_cache()
         if self.feed_mode == "MOCK":
@@ -397,8 +402,10 @@ class CoPilotEngine:
             from ops import alerts, logging_setup
             lg = logging_setup.get("engine")
             lg.log({"CRITICAL": 50, "ERR": 40, "WARN": 30}.get(level, 20), msg, extra={"ctx": {"cat": cat}})
-            if level == "CRITICAL" or cat in ("SL_FAIL", "SL_RESIZE", "LIVE_STATE"):
+            if level == "CRITICAL" or cat in ("SL_FAIL", "SL_RESIZE", "LIVE_STATE", "HARD_FLAT", "ALARM", "LIVE_TRAIL"):
                 alerts.send(f"engine_{cat}", msg, severity=level)
+            elif level == "TRADE" or (cat in ("LIVE", "AUTO", "KOTAK") and level in ("WARN", "ERR")):
+                alerts.send(f"engine_{cat}_{abs(hash(msg)) % 10**6}", msg, severity=level, min_interval=0)
         except Exception:
             pass  # logging/alerting must never break order handling
 
@@ -527,6 +534,7 @@ class CoPilotEngine:
                     if st["phase"] == "SCREENER" and (time.monotonic() - self.last_scan_mono >= 3.0):
                         self._evaluate_phase1(force=False)
                         self.last_scan_mono = time.monotonic()
+                        self._auto_intraday_step(now_dt)
             except Exception as e:
                 self._log("ERR", "LOOP", f"{type(e).__name__}: {e}")
 
@@ -967,6 +975,50 @@ class CoPilotEngine:
         self.passive_overview = sorted(overview, key=lambda r: abs(r["chg_pct"]), reverse=True)
 
     # ------------------------------------------------------------------ Phase 2 Entry / Warnings / Exit
+    def _auto_intraday_step(self, now_dt: datetime) -> None:
+        """AUTO: at most ONE attempt per completed 5m bar, on the best fresh approved card.
+        PAPER by default; LIVE only if live orders are armed (live_enter then applies its own model/gate checks).
+        Exits are the existing managers: SL/target, model exit, daily-loss lock, 15:00 hard flat. Any CRITICAL result
+        switches AUTO back to MANUAL."""
+        try:
+            if not self.auto_mode_fn() or self.feed_mode != "KOTAK" or not self.trade_cards:
+                return
+            if not self._in_screener_window(now_dt):
+                return
+            bucket = self._current_5m_bucket()
+            if self._auto_last_bucket == bucket or self.last_reselect_bar_ts != bucket:
+                return                                     # act once per bar, after the cards for this bar are ranked
+            self._auto_last_bucket = bucket
+            if (time.monotonic() - self.last_tick_mono) >= self.feed_stale_sec:
+                self.auto_audit_fn("auto.intraday.skip", "feed stale", False)
+                return
+            live = bool(self.live_orders_armed)
+            attempts = 0
+            for c in sorted(self.trade_cards, key=lambda x: x.get("score", 0), reverse=True):
+                if c.get("chase_exceeded"):
+                    continue
+                m = self.candles.metrics(c["symbol"])
+                if not m or m.get("last_tick_age_s") is None or float(m["last_tick_age_s"]) >= self.feed_stale_sec:
+                    continue
+                sym, side = c["symbol"], c["side"]
+                if live:
+                    ok, msg = self.live_enter(sym, side, float(c["sl_price"]), float(c["target_price"]))
+                else:
+                    ok, msg = self.paper_enter(sym, side, float(c["sl_price"]), float(c["target_price"]))
+                kind = "LIVE" if live else "PAPER"
+                self._log("TRADE" if ok else "WARN", "AUTO", f"AUTO {kind} {side} {sym}: {msg}")
+                self.auto_audit_fn("auto.intraday.enter" if ok else "auto.intraday.skip", f"{kind} {side} {sym}: {msg}", ok)
+                if "CRITICAL" in msg:
+                    self.auto_off_fn(f"CRITICAL during AUTO entry: {msg}")
+                    return
+                if ok or live:
+                    return                                  # one entry per bar; a refused LIVE order is never retried on another card
+                attempts += 1
+                if attempts >= 3:
+                    return
+        except Exception as e:  # never let AUTO take down the engine loop
+            self._log("ERR", "AUTO", f"{type(e).__name__}: {e}")
+
     def paper_enter(self, symbol: str, side: str, sl_price: float = 0.0, target_price: float = 0.0) -> tuple[bool, str]:
         """Simulate manual click entry with 0.03% modeled click slippage into Phase 2."""
         sym = symbol.upper()
@@ -1930,6 +1982,8 @@ class CoPilotEngine:
         if backfilled or preview_td:
             self._evaluate_phase1(force=True, ignore_hold=True)
         note = f"backfill={len(backfilled)}" + (f", preview={preview_td}" if preview_td else "")
+        if len(backfilled) < len(bridge.sym2tok) and now_ist.weekday() < 5 and (now_ist.hour * 60 + now_ist.minute) >= 9 * 60 + 15:
+            threading.Thread(target=self.backfill_missing, daemon=True, name="kotak-backfill").start()  # finish in background
         self._log("OK", "KOTAK", f"Read-only bridge connected ({len(bridge.sym2tok)}/{len(self.symbols)} tokens, {note})")
         return {
             **info,
@@ -1940,6 +1994,25 @@ class CoPilotEngine:
             "preview_session": preview_td,
             "candle_source": self.candle_source,
         }
+
+    def backfill_missing(self) -> dict[str, Any]:
+        """Fetch today's 5m history for symbols that have none yet (rate-limited on connect); merges with live bars."""
+        b = self.kotak
+        if b is None or not getattr(b, "connected", False):
+            return {"ok": False, "error": "Kotak not connected"}
+        td = self._now_dt().strftime("%Y-%m-%d")
+        todo = [s for s in b.sym2tok if len(self.candles._bars.get(s, [])) < 3]
+        if not todo:
+            return {"ok": True, "filled": 0, "remaining": 0}
+        got = b.fetch_today_5m_backfill(td, todo)
+        with self.candles._lock:
+            for sym, bars in got.items():
+                live = [x for x in self.candles._bars.get(sym, []) if x["ts"] > bars[-1]["ts"]]
+                self.candles._bars[sym] = list(bars) + live
+                self.candles._prev_close.setdefault(sym, float(bars[0]["open"]))
+        self.last_reselect_bar_ts = None  # re-rank with the fuller history
+        self._log("OK", "KOTAK", f"Backfill completed for {len(got)}/{len(todo)} missing symbols")
+        return {"ok": True, "filled": len(got), "remaining": len(todo) - len(got)}
 
     def _on_kotak_tick(self, sym: str, ltp: float, vol: float | None) -> None:
         self.last_tick_mono = time.monotonic()

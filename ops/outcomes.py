@@ -24,6 +24,8 @@ def log_suggestions(store: Store, out: dict, model_version: str) -> int:
             [out["data_asof"], c["symbol"], c["decision"], c["state"], c.get("p_false_breakout"), c["breakout_level"],
              p["entry_limit"], p["stop_loss"], p["target"], model_version, datetime.now().isoformat(timespec="seconds")])
         n += cur.rowcount
+        store.append_advice(out["data_asof"], c["symbol"], c["decision"], {"card": c, "model_version": model_version, "regime": out.get("regime"),
+                                                                          "validation": out.get("validation", {}).get("status"), "capital": out.get("capital")})
     return n
 
 

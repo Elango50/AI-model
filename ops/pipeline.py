@@ -10,6 +10,7 @@ from execution.reconcile import reconcile_live
 from execution.swing_book import SwingBook
 from research.data import load_daily, refresh_daily, refresh_extras, refresh_recent
 from signals import swing_suggest as ss
+from . import backup as backup_mod
 from .store import Store
 
 
@@ -104,6 +105,9 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
             parts.append(f"{name}: {'ok' if (isinstance(r, dict) and r.get('ok', True)) else r}")
         return "; ".join(parts)
 
+    def backup(opts):
+        return "snapshot " + backup_mod.snapshot(store)
+
     return [
         ("data", data, lambda o: o.get("data", True)),
         ("retrain", retrain, lambda o: bool(o.get("retrain"))),
@@ -111,4 +115,5 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
         ("positions", positions, lambda o: True),
         ("auto", auto, lambda o: True),
         ("intraday", intraday, lambda o: bool(o.get("intraday"))),
+        ("backup", backup, lambda o: True),
     ]

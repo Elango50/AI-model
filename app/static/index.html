@@ -174,6 +174,39 @@
 
     @media (max-width: 1100px) { .tax-strip { grid-template-columns: repeat(4, 1fr); } .p2-metrics { grid-template-columns: repeat(3, 1fr); } .kpis { grid-template-columns: repeat(2, 1fr); }
                                  .sc-main { grid-template-columns: 1fr auto; } .sc-nums { grid-column: 1 / -1; grid-row: 2; } }
+    /* ---------- platform pages ---------- */
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .pbody { padding: 14px 16px; } .pbody > * + * { margin-top: 10px; }
+    .sect { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 0; } .sect h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+    .gate { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--border); }
+    .gate:last-child { border-bottom: 0; } .gate .ic { font-weight: 800; text-align: center; } .gate .t { font-weight: 700; } .gate .d { color: var(--muted); font-size: 12px; }
+    .ic.ok { color: var(--green); } .ic.fail { color: var(--red); } .ic.warn { color: var(--amber); }
+    .vpill { padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; }
+    .vpill.bad { background: var(--red-bg); color: var(--red); } .vpill.good { background: var(--green-bg); color: var(--green); } .vpill.mid { background: var(--amber-bg); color: var(--amber); } .vpill.info { background: var(--cyan-bg); color: var(--cyan); }
+    .meter { display: grid; grid-template-columns: 130px 1fr 110px; gap: 10px; align-items: center; font-size: 12px; } .meter .tr { height: 8px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--border); overflow: hidden; }
+    .meter .tr i { display: block; height: 100%; background: var(--cyan); border-radius: 5px; } .meter .tr i.hot { background: var(--amber); } .meter .tr i.full { background: var(--red); }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 90px; padding-top: 6px; } .bars div { flex: 1; background: var(--cyan); border-radius: 4px 4px 0 0; position: relative; min-width: 14px; } .bars div span { position: absolute; top: -15px; left: 0; right: 0; text-align: center; font-size: 9.5px; color: var(--muted); } .bars div em { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 9.5px; font-style: normal; color: var(--muted); }
+    .scroll { max-height: 360px; overflow: auto; } .sm-tbl th, .sm-tbl td { padding: 6px 10px; text-align: left; white-space: nowrap; } .sm-tbl th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; position: sticky; top: 0; background: var(--panel); }
+    .sm-tbl tr + tr td { border-top: 1px solid var(--border); } .sm-tbl td.wrap { white-space: normal; max-width: 420px; }
+    .callout { padding: 12px 14px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); font-size: 12.5px; line-height: 1.55; } .callout b { color: var(--text); }
+    .chart { width: 100%; height: 180px; display: block; } .linkish { color: var(--cyan); cursor: pointer; font-weight: 700; } .linkish:hover { text-decoration: underline; }
+    .todo { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; } .todo:last-child { border-bottom: 0; } .todo:hover { background: rgba(255,255,255,.02); }
+    @media (max-width: 1000px) { .grid2, .grid3 { grid-template-columns: 1fr; } .gate { grid-template-columns: 22px 1fr; } .gate .d, .gate > :last-child { grid-column: 2; } .meter { grid-template-columns: 1fr; } }
+
+    /* ---------- intraday cleanup ---------- */
+    .tax-strip { display: flex !important; flex-wrap: wrap; gap: 12px; align-items: stretch; padding: 14px 20px 0; background: transparent; border: 0; }
+    .tax-strip .stat { flex: 1 1 170px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 16px; box-shadow: var(--shadow); }
+    .tax-strip.hidden { display: none !important; }
+    .tax-strip .stat .val { font-size: 17px; font-weight: 800; }
+    .tax-strip .stat.more { display: none; } .tax-strip.expanded .stat.more { display: flex; }
+    .tax-strip #stripMore { align-self: center; }
+    .panel-head { text-transform: none; }
+    .collapsible > .panel-head { cursor: pointer; user-select: none; }
+    .collapsible > .panel-head::before { content: "▸"; color: var(--muted); margin-right: 8px; transition: transform .15s; display: inline-block; }
+    .collapsible:not(.collapsed) > .panel-head::before { transform: rotate(90deg); }
+    .collapsible > .panel-head > span:first-of-type, .collapsible > .panel-head > .row:first-child { flex: 1; }
+    .collapsible.collapsed > :not(.panel-head) { display: none !important; }
+    .cards-grid:empty::after { content: "No setups pass the cost gate right now (₹1,000 risk cap, net R:R ≥ 2.2, friction ≤ 12%). Doing nothing is a valid trade."; display: block; padding: 22px 18px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -219,8 +252,12 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab active" id="tabIntraday" data-tab="intraday">Intraday</button>
+    <button class="tab" data-tab="overview">Overview</button>
+    <button class="tab" id="tabIntraday" data-tab="intraday">Intraday</button>
     <button class="tab" id="tabSwing" data-tab="swing">Swing <span class="count" id="swCount">–</span></button>
+    <button class="tab" data-tab="portfolio">Portfolio</button>
+    <button class="tab" data-tab="research">Research</button>
+    <button class="tab" data-tab="ops">Operations</button>
   </nav>
   <section class="syncpanel hidden" id="syncPanel">
     <div class="sp-head"><span id="spTitle">Sync</span><span class="row"><span class="muted mono" id="spElapsed"></span><button class="btn ghost sm" id="spClose" title="Dismiss">✕</button></span></div>
@@ -233,14 +270,21 @@
     <div class="stat"><span class="lbl">Today Trades</span><span class="val" id="sTrades">0 / 2</span></div>
     <div class="stat"><span class="lbl">Today Net PnL</span><span class="val" id="sTodayPnl">₹0.00</span></div>
     <div class="stat"><span class="lbl">FY Gross PnL</span><span class="val" id="sFyGross">₹0.00</span></div>
-    <div class="stat"><span class="lbl">Deductible Fees</span><span class="val muted" id="sFyChg">₹0.00</span></div>
-    <div class="stat"><span class="lbl">Est. 31.2% Tax</span><span class="val amb" id="sFyTax">₹0.00</span></div>
-    <div class="stat"><span class="lbl">Post-Tax In-Hand</span><span class="val" id="sFyPost">₹0.00</span></div>
-    <div class="stat"><span class="lbl">ITR-3 Turnover</span><span class="val" id="sFyTurn">₹0.00</span></div>
-    <div class="stat"><span class="lbl">Slip Drift (Act-Pred)</span><span class="val" id="sSlipDrift">₹0.00</span></div>
+    <button class="btn ghost sm" id="stripMore" title="Show tax and slippage detail">Tax detail ▾</button>
+    <div class="stat more"><span class="lbl">Deductible Fees</span><span class="val muted" id="sFyChg">₹0.00</span></div>
+    <div class="stat more"><span class="lbl">Est. 31.2% Tax</span><span class="val amb" id="sFyTax">₹0.00</span></div>
+    <div class="stat more"><span class="lbl">Post-Tax In-Hand</span><span class="val" id="sFyPost">₹0.00</span></div>
+    <div class="stat more"><span class="lbl">ITR-3 Turnover</span><span class="val" id="sFyTurn">₹0.00</span></div>
+    <div class="stat more"><span class="lbl">Slip Drift (Act-Pred)</span><span class="val" id="sSlipDrift">₹0.00</span></div>
   </section>
 
   <main class="wrap" id="intradayTab">
+    <div class="panel" id="idModeBar"><div class="pbody row" style="justify-content:space-between;gap:16px">
+      <div class="row"><b>Mode</b><div class="seg" id="idMode"><button data-m="MANUAL" class="on">Manual</button><button data-m="AUTO">Auto</button></div></div>
+      <div class="muted" id="idModeNote" style="flex:1;min-width:260px"></div>
+      <div class="mono muted" id="idPaperStat"></div>
+    </div></div>
+    <div class="banner warn" id="idBanner">Intraday ideas are unvalidated — the intraday model scores about 0.5 AUC (no edge) on ~60 sessions. Treat cards as research; trade manually and small.</div>
     <!-- COOLDOWN / LOCKED BANNERS -->
     <div class="panel hidden" id="cooldownPanel">
       <div class="state-banner cooldown" id="cooldownText">POST-TRADE COOLDOWN — Phase 1 re-enables in --:--</div>
@@ -253,7 +297,7 @@
     <section class="panel" id="phase1Panel">
       <div class="panel-head">
         <div class="row" style="gap:8px">
-          <span>PHASE 1 · TOP 5 APPROVED TRADE CARDS (Sticky 5m Lock · +5pt Hysteresis)</span>
+          <span>Trade ideas · top 5 that pass the cost gate</span>
           <span class="chip" id="tbGateChip" style="font-size:10px">TB-ML: --</span>
         </div>
         <div class="row">
@@ -267,7 +311,7 @@
     <!-- PHASE 2: SINGLE-STOCK FOCUS COCKPIT (Shown ONLY during IN_TRADE!) -->
     <section class="panel hidden" id="phase2Panel">
       <div class="panel-head">
-        <span>PHASE 2 · SINGLE-STOCK FOCUS COCKPIT (Other 49 stocks, ML &amp; LLM FROZEN)</span>
+        <span>In trade · focus cockpit</span>
         <span class="chip phase-in" id="p2ModeChip">PAPER</span>
       </div>
       <div class="p2-box">
@@ -306,9 +350,9 @@
     </section>
 
     <!-- Passive Market Overview (hidden in Phase 2) -->
-    <section class="panel" id="passivePanel">
+    <section class="panel collapsible" id="passivePanel" data-key="bias">
       <div class="panel-head">
-        <span>PRE-MARKET BIAS (08:30 AM) · STOCKS IN PLAY &amp; WEEKLY POST-MORTEM</span>
+        <span>Pre-market bias &amp; weekly lessons</span>
         <div class="row">
           <button class="btn" id="btnGenBias">Build 08:30 Bias</button>
           <button class="btn" id="btnRunBackfill">Sync DuckDB</button>
@@ -329,9 +373,9 @@
     </section>
 
     <!-- Dual-Head Triple-Barrier AI/ML Diagnostics -->
-    <section class="panel" id="tbMlPanel">
+    <section class="panel collapsible" id="tbMlPanel" data-key="tb">
       <div class="panel-head">
-        <span>DUAL-HEAD TRIPLE-BARRIER AI/ML (Purged Walk-Forward · Honest Post-Cost Validation)</span>
+        <span>Intraday ML diagnostics</span>
         <div class="row">
           <span class="muted mono" id="tbMlMeta">--</span>
           <button class="btn" id="btnRetrainTb">↻ Retrain Dual-Head ML</button>
@@ -341,9 +385,9 @@
     </section>
 
     <!-- ITR-3 Speculative Ledger -->
-    <section class="panel">
+    <section class="panel collapsible" data-key="ledger">
       <div class="panel-head">
-        <span>ITR-3 SPECULATIVE LEDGER (SQLite Persistent · 31.2% Slab · Deductible Charges)</span>
+        <span>Trade ledger (ITR-3 speculative income)</span>
         <span class="muted mono" id="ledgerMeta">0 trades</span>
       </div>
       <div class="tbl-wrap">
@@ -389,6 +433,13 @@
     <details class="fold" open><summary>Positions &amp; orders <span class="muted" id="swPosSummary"></span></summary><div class="in" id="swPositions"></div></details>
     <details class="fold"><summary>Avoided / vetoed <span class="muted" id="swAvoidCount"></span></summary><div class="in" id="swAvoid"></div></details>
     <div class="muted" id="swFoot" style="font-size:11.5px"></div>
+    <details class="callout" id="swRisk"><summary><b>Read before trading</b> — what these ideas are and are not</summary>
+      <div style="margin-top:8px">• Personal research output, not advice to anyone else. Do not share the cards or plans.<br>
+      • Back-tests are hypothetical, use today's Nifty-100 members (survivorship bias) and a ~0.40% assumed cost; no strategy has passed validation.<br>
+      • Stops and targets are fixed at entry: gaps can fill a stop far below its level, and delivery stocks can lock at circuit limits.<br>
+      • Context (news, results, sentiment) is unvalidated. Tax figures are estimates, not tax advice.<br>
+      • You can lose the full amount invested; size trades so that a total loss of any one position is acceptable.</div>
+    </details>
   </main>
 
   <div class="modal hidden" id="capitalModal">
@@ -537,6 +588,7 @@
       $("sFyPost").className = `val ${cls(fy.net_post_tax_pnl)}`;
       $("sFyTurn").textContent = fmt(fy.abs_turnover);
       $("sSlipDrift").textContent = fmt(fy.slippage_drift);
+      $("idPaperStat").textContent = fy.paper_trades ? `paper evidence: ${fy.paper_trades} trades · net ${fmt(fy.paper_net_pre_tax)} · win ${fy.paper_win_rate}%` : "paper evidence: no trades yet";
 
       // Kotak modal info (booleans only)
       const kc = s.kotak_creds || {};
@@ -829,6 +881,52 @@
     }
     connectWS();
   </script>
+  <main class="wrap hidden" id="pgOverview">
+    <div id="ovVerdict"></div>
+    <div class="kpis" id="ovKpis"></div>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>Readiness — what stands between you and live trading</span></div><div class="pbody" id="ovGates"></div></section>
+      <section class="panel"><div class="panel-head"><span>Today's trade ideas</span><span class="linkish" data-go="swing">Open Swing ›</span></div><div class="pbody" id="ovIdeas"></div></section>
+    </div>
+    <section class="panel"><div class="panel-head"><span>What to do next</span></div><div class="pbody" id="ovNext"></div></section>
+  </main>
+
+  <main class="wrap hidden" id="pgPortfolio">
+    <div class="kpis" id="pfKpis"></div>
+    <div class="callout" id="pfTax"></div>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>Risk limits (swing book)</span><span class="muted">enforced on every entry</span></div><div class="pbody" id="pfMeters"></div></section>
+      <section class="panel"><div class="panel-head"><span>Equity curve (closed trades, net of costs)</span></div><div class="pbody"><svg class="chart" id="pfChart" viewBox="0 0 600 180" preserveAspectRatio="none"></svg><div class="muted" id="pfChartNote"></div></div></section>
+    </div>
+    <section class="panel"><div class="panel-head"><span>Open &amp; pending positions</span></div><div class="scroll"><table class="sm-tbl" id="pfOpen"></table></div></section>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>Trade history</span></div><div class="scroll"><table class="sm-tbl" id="pfHist"></table></div></section>
+      <section class="panel"><div class="panel-head"><span>Audit trail</span><span class="muted">every action that moves money or modes</span></div><div class="scroll"><table class="sm-tbl" id="pfAudit"></table></div></section>
+    </div>
+  </main>
+
+  <main class="wrap hidden" id="pgResearch">
+    <div id="rsVerdict"></div>
+    <div class="kpis" id="rsKpis"></div>
+    <section class="panel"><div class="panel-head"><span>Strategy tournament — every candidate vs the promotion gate</span><span class="muted" id="rsGateNote"></span></div><div class="scroll"><table class="sm-tbl" id="rsStrat"></table></div></section>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>False-breakout model (the one layer with signal)</span></div><div class="pbody" id="rsFb"></div></section>
+      <section class="panel"><div class="panel-head"><span>Other models</span></div><div class="pbody" id="rsOther"></div></section>
+    </div>
+    <section class="panel"><div class="panel-head"><span>Latest experiments (what was tried, what it showed)</span></div><div class="pbody" id="rsExp"></div></section>
+    <section class="panel"><div class="panel-head"><span>Known limitations (read before trusting any number)</span></div><div class="pbody" id="rsCaveats"></div></section>
+  </main>
+
+  <main class="wrap hidden" id="pgOps">
+    <div class="kpis" id="opKpis"></div>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>Portfolio risk limits</span><span class="muted">config/trading_config.yaml → swing_risk</span></div><div class="pbody"><table class="sm-tbl" id="opLimits"></table></div></section>
+      <section class="panel"><div class="panel-head"><span>Data quality</span></div><div class="pbody" id="opDq"></div></section>
+    </div>
+    <section class="panel"><div class="panel-head"><span>Sync history</span><span class="muted" id="opBackups"></span></div><div class="scroll"><table class="sm-tbl" id="opRuns"></table></div></section>
+    <section class="panel"><div class="panel-head"><span>Idea records (append-only, hash-chained)</span></div><div class="pbody" id="opRecords"></div></section>
+    <section class="panel"><div class="panel-head"><span>Keyboard shortcuts</span></div><div class="pbody muted">1 Overview · 2 Intraday · 3 Swing · 4 Portfolio · 5 Research · 6 Operations · S Sync · / search swing ideas · Esc close dialogs</div></section>
+  </main>
   <div id="toasts"></div>
   <script>
   (function () {
@@ -873,19 +971,200 @@
     [["optRetrain", "retrain"], ["optFull", "full"], ["optIntraday", "intraday"]].forEach(([id, k]) => { $(id).checked = store.get("opt." + k, false); $(id).addEventListener("change", () => store.set("opt." + k, $(id).checked)); });
     document.addEventListener("keydown", (e) => {
       if (e.target.matches("input, select, textarea") || e.ctrlKey || e.metaKey || document.querySelector(".modal:not(.hidden)")) { if (e.key === "Escape") e.target.blur?.(); return; }
-      if (e.key === "1") showTab("intraday"); else if (e.key === "2") showTab("swing");
+      if (/^[1-6]$/.test(e.key)) showTab(ORDER[+e.key - 1]);
       else if (e.key.toLowerCase() === "s") $("btnSync").click(); else if (e.key === "/") { e.preventDefault(); showTab("swing"); $("swSearch").focus(); }
     });
 
     // ---------------------------------------------------------------- tabs
     let swData = null, swPos = null, refreshTimer = null, EXPAND = new URLSearchParams(location.search).get("expand") === "1";
     function showTab(name) {
-      const sw = name === "swing"; store.set("tab", name);
-      $("swingTab").classList.toggle("hidden", !sw); $("intradayTab").classList.toggle("hidden", sw); $("intradayStrip").classList.toggle("hidden", sw);
-      $("tabSwing").classList.toggle("active", sw); $("tabIntraday").classList.toggle("active", !sw);
-      if (sw) loadSwing();
+      if (!PAGES[name]) name = "overview"; store.set("tab", name);
+      ORDER.forEach((n) => $(PAGES[n]).classList.toggle("hidden", n !== name));
+      $("intradayStrip").classList.toggle("hidden", name !== "intraday");
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      history.replaceState(null, "", "?tab=" + name); loadPage(name);
     }
     document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+    // ---------------------------------------------------------------- platform pages (Overview / Portfolio / Research / Operations)
+    const PAGES = { overview: "pgOverview", intraday: "intradayTab", swing: "swingTab", portfolio: "pgPortfolio", research: "pgResearch", ops: "pgOps" };
+    const ORDER = ["overview", "intraday", "swing", "portfolio", "research", "ops"];
+    const getJ = (u) => fetch(u).then((r) => r.json());
+    const tile = (k, v, s, cls) => { const d = el("div", "kpi"); d.appendChild(el("span", "k", k)); d.appendChild(el("span", "v " + (cls || ""), v)); d.appendChild(el("span", "s", s || "")); return d; };
+    const vp = (text, kind) => el("span", "vpill " + kind, text);
+    const pctf = (x, d = 1) => x == null ? "–" : (Number(x) * 100).toFixed(d) + "%";
+    function table(t, head, rows) {
+      t.replaceChildren(); const th = el("thead"), tr = el("tr"); head.forEach((h) => tr.appendChild(el("th", "", h))); th.appendChild(tr); t.appendChild(th);
+      const tb = el("tbody");
+      if (!rows.length) { const r = el("tr"), c = el("td", "muted", "Nothing yet."); c.colSpan = head.length; r.appendChild(c); tb.appendChild(r); }
+      rows.forEach((row) => { const r = el("tr"); row.forEach((c) => { const td = el("td"); if (c instanceof Node) td.appendChild(c); else td.textContent = c == null ? "–" : c; r.appendChild(td); }); tb.appendChild(r); });
+      t.appendChild(tb);
+    }
+    function meter(label, used, max, text) {
+      const m = el("div", "meter"), tr = el("div", "tr"), i = el("i"), r = max ? used / max : 0;
+      i.style.width = Math.min(100, r * 100) + "%"; if (r >= 1) i.className = "full"; else if (r >= 0.75) i.className = "hot";
+      tr.appendChild(i); m.append(el("span", "", label), tr, el("span", "mono muted", text)); return m;
+    }
+    document.querySelectorAll("[data-go]").forEach((n) => n.addEventListener("click", () => showTab(n.dataset.go)));
+
+    const gapTxt = (r) => (r && r.expected_gap && r.expected_gap.expected_gap_pct != null) ? " · next open " + (r.expected_gap.expected_gap_pct >= 0 ? "+" : "") + r.expected_gap.expected_gap_pct + "% (" + r.expected_gap.conviction + " conviction)" : "";
+    async function loadOverview() {
+      let sw, ops, perf;
+      try { [sw, ops, perf] = await Promise.all([getJ("/api/swing/suggestions"), getJ("/api/ops/status"), getJ("/api/performance")]); } catch (e) { toast("Overview failed to load: " + e, "err"); return; }
+      const has = sw.available, val = has ? sw.validation : { status: "UNKNOWN" }, h = (has ? sw.health : ops.model_health) || {}, reg = has ? sw.regime : null;
+      const today = new Date().toISOString().slice(0, 10), asof = has ? sw.data_asof : null;
+      const ageDays = asof ? Math.floor((new Date(today) - new Date(asof)) / 864e5) : null;
+      const dq = ops.data_quality || (has && sw.data_quality) || {};
+      const pf = sw.portfolio || { locked: false, limits: ops.limits, positions: 0, heat_pct: 0, deployed_pct: 0, drawdown_pct: 0 };
+      const gates = [
+        [asof == null ? "fail" : ageDays <= 3 && !dq.failed ? "ok" : "warn", "Data", asof ? "as of " + asof + (ageDays > 3 ? " — stale, run Sync" : "") + (dq.failed ? " · " + dq.failed + " symbol(s) excluded by quality checks (" + (dq.exclude || []).join(", ") + ")" : " · quality checks clean") : "no data yet — run Sync", "ops"],
+        [reg ? (reg.size_multiplier === 1 ? "ok" : reg.size_multiplier > 0 ? "warn" : "fail") : "warn", "Market direction", reg ? reg.stance : "unknown", "swing"],
+        [val.status === "PROMOTED" ? "ok" : "fail", "Strategy validation", val.status === "PROMOTED" ? "a strategy passed the out-of-sample gate" : "no strategy has passed the out-of-sample gate (all rejected after costs)", "research"],
+        [h.status === "OK" ? "ok" : h.status === "DEGRADED" || h.status === "STALE" ? "fail" : "warn", "Model health", (h.status || "unknown") + (h.detail ? " — " + h.detail : ""), "research"],
+        [pf.locked ? "fail" : "ok", "Portfolio limits", pf.locked ? "drawdown lock active — new entries blocked" : pf.positions + " of " + (pf.limits ? pf.limits.max_positions : "?") + " positions · heat " + pf.heat_pct + "% · deployed " + pf.deployed_pct + "%", "portfolio"],
+        [ops.live_frozen ? "fail" : "ok", "Reconciliation", ops.live_frozen ? "LIVE FROZEN: broker holdings differ from the book" : "no mismatch recorded", "ops"],
+        [ops.live_orders_armed ? "warn" : "ok", "Live orders", ops.live_orders_armed ? "ARMED — real orders can be sent" : "disarmed (safe default)", "ops"],
+      ];
+      const blockers = gates.filter((g) => g[0] === "fail").length, live = val.status === "PROMOTED" && h.status === "OK" && !blockers;
+      const v = $("ovVerdict"); v.replaceChildren();
+      const b = el("div", "banner " + (live ? "ok" : "warn"));
+      b.textContent = live ? "All gates green — live trading is permitted (Manual first)." : "Paper-trading mode: live orders and Auto stay locked until every gate is green. Use Sync daily and paper-trade to build evidence.";
+      v.appendChild(b);
+      const k = $("ovKpis"); k.replaceChildren(
+        tile("Market", reg ? (reg.size_multiplier === 1 ? "Full size" : reg.size_multiplier > 0 ? "Half size" : "Stand aside") : "–", reg ? "VIX " + reg.vix + " · NIFTY 20d " + reg.nifty_ret20_pct + "%" + gapTxt(reg) : "", reg ? (reg.size_multiplier === 1 ? "pos" : reg.size_multiplier > 0 ? "amb" : "neg") : ""),
+        tile("Ideas today", has ? String(sw.suggestions.length) : "–", has ? sw.suggestions.filter((c) => c.decision === "TAKE_AT_OPEN").length + " take · " + sw.suggestions.filter((c) => c.decision === "WATCH_TRIGGER").length + " watch · " + sw.avoid.length + " avoided" : ""),
+        tile("Swing book", inr(perf.net_pnl), pf.positions + " active · " + perf.n + " closed", perf.net_pnl > 0 ? "pos" : perf.net_pnl < 0 ? "neg" : ""),
+        tile("Gates", (gates.length - gates.filter((g) => g[0] !== "ok").length) + " / " + gates.length + " green", blockers ? blockers + " blocking" : "none blocking", blockers ? "amb" : "pos"));
+      const gb = $("ovGates"); gb.replaceChildren();
+      gates.forEach((g) => { const r = el("div", "gate"); r.append(el("span", "ic " + g[0], g[0] === "ok" ? "✓" : g[0] === "fail" ? "✗" : "!"), el("span", "t", g[1]), el("span", "d", g[2])); const go = el("span", "linkish", "›"); go.onclick = () => showTab(g[3]); r.appendChild(go); gb.appendChild(r); });
+      const ib = $("ovIdeas"); ib.replaceChildren();
+      const ideas = has ? [...sw.suggestions].sort((a, b2) => (a.decision !== "TAKE_AT_OPEN") - (b2.decision !== "TAKE_AT_OPEN") || b2.momentum_score - a.momentum_score) : [];
+      if (!ideas.length) ib.appendChild(el("div", "muted", has ? "No actionable ideas today — that is a valid outcome. Avoided names: " + sw.avoid.map((c) => c.symbol).join(", ") + "." : "Run Sync to generate ideas."));
+      ideas.slice(0, 6).forEach((c) => { const r = el("div", "todo"); const l = el("span"); l.appendChild(el("b", "", c.symbol + " ")); l.appendChild(vp(c.decision === "TAKE_AT_OPEN" ? "TAKE" : "WATCH", c.decision === "TAKE_AT_OPEN" ? "good" : "mid"));
+        const rt = el("span", "mono muted", "≤" + num(c.plan.entry_limit) + " · stop " + num(c.plan.stop_loss) + " · tgt " + num(c.plan.target)); r.append(l, rt); r.onclick = () => { showTab("swing"); $("swSearch").value = c.symbol; $("swSearch").dispatchEvent(new Event("input")); }; ib.appendChild(r); });
+      const nx = $("ovNext"); nx.replaceChildren();
+      const steps = [];
+      if (ageDays == null || ageDays > 1) steps.push("Press ⟳ Sync to refresh prices and ideas (tick Retrain weekly).");
+      if (ideas.some((c) => c.decision === "TAKE_AT_OPEN")) steps.push("Review the TAKE ideas on the Swing tab; paper-trade them to build the evidence log.");
+      else steps.push("No TAKE ideas: do nothing. Waiting is a position.");
+      if (val.status !== "PROMOTED") steps.push("Live and Auto stay locked: the strategy tournament found no edge after the 0.40% round-trip cost. See Research for the evidence.");
+      if ((h.status || "") === "INSUFFICIENT_DATA") steps.push("Model health needs 30 resolved suggestions; each day's Sync adds to the count.");
+      steps.push("Before any real order: run a 1-share live smoke test (Kotak CNC/AMO calls are untested against the broker).");
+      steps.forEach((t) => nx.appendChild(el("div", "", "• " + t)));
+      $("swCount").textContent = has ? (sw.suggestions.filter((c) => c.decision === "TAKE_AT_OPEN").length || sw.suggestions.length) : "–";
+    }
+
+    async function loadPortfolio() {
+      let sw, pos, perf, au;
+      try { [sw, pos, perf, au] = await Promise.all([getJ("/api/swing/suggestions"), getJ("/api/swing/positions"), getJ("/api/performance"), getJ("/api/audit?limit=100")]); } catch (e) { toast("Portfolio failed to load: " + e, "err"); return; }
+      const u = sw.portfolio || {}, L = u.limits || {};
+      $("pfKpis").replaceChildren(tile("Net P&L (closed)", inr(perf.net_pnl), (perf.return_pct ?? 0) + "% of capital", perf.net_pnl > 0 ? "pos" : perf.net_pnl < 0 ? "neg" : ""),
+        tile("Win rate", perf.win_rate_pct == null ? "–" : perf.win_rate_pct + "%", perf.n + " trades" + (perf.n < perf.min_trades_for_confidence ? " · need " + perf.min_trades_for_confidence + "+ to trust" : "")),
+        tile("Expectancy", perf.expectancy_r == null ? "–" : perf.expectancy_r + " R", "profit factor " + (perf.profit_factor ?? "–")),
+        tile("Max drawdown", inr(perf.max_drawdown), "avg win " + inr(perf.avg_win) + " · avg loss " + inr(perf.avg_loss), perf.max_drawdown < 0 ? "neg" : ""));
+      const tx = perf.tax || { by_fy: {} }, fys = Object.keys(tx.by_fy);
+      $("pfTax").textContent = fys.length ? "Estimated tax on delivery trades — " + fys.map((k) => { const x = tx.by_fy[k]; return k + ": net gain " + inr(x.net_gain) + ", est. tax " + inr(x.est_tax) + ", after tax " + inr(x.post_tax) + " (turnover " + inr(x.turnover) + ")"; }).join(" · ") + ". " + tx.basis + "."
+        : "Estimated tax on delivery trades: nothing yet. " + (tx.basis || "");
+      const m = $("pfMeters"); m.replaceChildren();
+      if (u.limits) {
+        m.appendChild(meter("Positions", u.positions, L.max_positions, u.positions + " / " + L.max_positions));
+        m.appendChild(meter("Portfolio heat", u.heat_pct, L.max_open_risk_pct, u.heat_pct + "% / " + L.max_open_risk_pct + "%"));
+        m.appendChild(meter("Capital deployed", u.deployed_pct, L.max_deployed_pct, u.deployed_pct + "% / " + L.max_deployed_pct + "%"));
+        m.appendChild(meter("Drawdown lock", u.drawdown_pct, L.drawdown_lock_pct, u.drawdown_pct + "% / " + L.drawdown_lock_pct + "%"));
+        m.appendChild(meter("Monthly loss limit", Math.max(0, -(u.month_pnl_pct || 0)), u.month_loss_limit_pct, (u.month_pnl_pct || 0) + "% / -" + u.month_loss_limit_pct + "%"));
+        Object.entries(u.per_sector || {}).forEach(([s, n]) => m.appendChild(meter("Sector: " + s, n, L.max_per_sector, n + " / " + L.max_per_sector)));
+        if (u.locked) m.appendChild(el("div", "banner bad", "Drawdown lock is ON — new entries are blocked until the book recovers."));
+      } else m.appendChild(el("div", "muted", "Run Sync to load limits."));
+      const svg = $("pfChart"); svg.replaceChildren(); const c = perf.curve || [];
+      if (c.length < 2) $("pfChartNote").textContent = "Needs at least 2 closed trades. Paper-trade ideas to build the curve.";
+      else {
+        const ys = c.map((p) => p.equity), lo = Math.min(0, ...ys), hi = Math.max(0, ...ys), W = 600, H = 180, X = (i) => (i / (c.length - 1)) * W, Y = (v) => H - 8 - ((v - lo) / ((hi - lo) || 1)) * (H - 16);
+        const ns = "http://www.w3.org/2000/svg", ln = document.createElementNS(ns, "polyline"); ln.setAttribute("points", c.map((p, i) => X(i) + "," + Y(p.equity)).join(" ")); ln.setAttribute("fill", "none"); ln.setAttribute("stroke", ys[ys.length - 1] >= 0 ? "#34d399" : "#fb7185"); ln.setAttribute("stroke-width", "2"); ln.setAttribute("vector-effect", "non-scaling-stroke");
+        const z = document.createElementNS(ns, "line"); z.setAttribute("x1", 0); z.setAttribute("x2", W); z.setAttribute("y1", Y(0)); z.setAttribute("y2", Y(0)); z.setAttribute("stroke", "#2b3a52"); z.setAttribute("stroke-dasharray", "4 4"); z.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.append(z, ln); $("pfChartNote").textContent = c[0].date + " → " + c[c.length - 1].date + " · final " + inr(ys[ys.length - 1]);
+      }
+      const mk = (p) => { const b = el("button", "btn sm " + (p.status === "PENDING" ? "" : "sell"), p.status === "PENDING" ? "Cancel" : "Exit");
+        b.onclick = async () => { if (!(await confirmBox((p.status === "PENDING" ? "Cancel entry for " : "Exit ") + p.symbol + "?", [p.status === "PENDING" ? "The pending order is cancelled." : "Closed at the last close (paper) or via a live order."], "Confirm", p.status !== "PENDING"))) return;
+          try { const r = await call("/api/swing/exit", "POST", { id: p.id }); toast(r.message, "ok"); loadPortfolio(); } catch (e) { toast(e.message, "err"); } }; return b; };
+      table($("pfOpen"), ["Symbol", "Mode", "Status", "Qty", "Entry", "Stop", "Target", "Last", "Unrealised", "Since", ""],
+        [...pos.open, ...pos.pending.filter((p) => !pos.open.some((o) => o.id === p.id))].map((p) => [p.symbol, p.mode, p.status, p.qty, num(p.entry_px ?? p.entry_limit), num(p.stop), num(p.target), num(p.mark), p.unrealized == null ? "–" : inr(p.unrealized), p.entry_date || "–", mk(p)]));
+      table($("pfHist"), ["Symbol", "Mode", "Qty", "In", "Out", "Net P&L", "Reason", "Exit date"], pos.history.map((p) => [p.symbol, p.mode, p.qty, num(p.entry_px), num(p.exit_px), p.net_pnl == null ? "–" : inr(p.net_pnl), p.exit_reason, p.exit_date]));
+      table($("pfAudit"), ["Time", "Action", "Detail"], au.rows.map((r) => [r.ts.replace("T", " "), r.ok ? r.action : r.action + " ✗", el("span", "muted", r.detail || "")]));
+    }
+
+    async function loadResearch() {
+      let r; try { r = await getJ("/api/research/summary"); } catch (e) { toast("Research failed to load: " + e, "err"); return; }
+      const val = r.swing_validation || {}, fb = r.false_breakout || {}, bm = r.benchmark || {}, h = r.model_health || {};
+      $("rsVerdict").replaceChildren(el("div", "banner " + (val.status === "PROMOTED" ? "ok" : "warn"), (val.status === "PROMOTED" ? "A strategy is PROMOTED. " : "No strategy is promoted. ") + (val.note || "")));
+      $("rsKpis").replaceChildren(tile("Strategies tested", String(r.strategies.length), (r.n_trials || "?") + " parameter trials · " + (r.data_range ? r.data_range[0].slice(0, 4) + "–" + r.data_range[1].slice(0, 4) : "")),
+        tile("Passed the gate", String(r.strategies.filter((s) => s.verdict === "PROMOTED").length), "round-trip cost " + (r.cost_pct ?? "?") + "%", "amb"),
+        tile("False-breakout AUC", fb.mean_oos_auc ?? "–", "out-of-sample, every year positive", "pos"),
+        tile("Buy & hold NIFTY", pctf(bm.cagr) + " CAGR", "Sharpe " + (bm.sharpe ? bm.sharpe.toFixed(2) : "–") + " · max DD " + pctf(bm.max_dd, 0)));
+      const G = r.gate || {}; $("rsGateNote").textContent = "gate: exp ≥" + G.min_exp_r + "R · PF ≥" + G.min_pf + " · DSR ≥" + G.min_dsr + " · PBO ≤" + G.max_pbo + " · ≥" + G.min_oos_trades + " trades";
+      table($("rsStrat"), ["Strategy", "Verdict", "OOS trades", "Exp (R)", "PF", "DSR", "PBO", "Why it failed"],
+        r.strategies.map((s) => [s.name, vp(s.verdict || "?", s.verdict === "PROMOTED" ? "good" : s.verdict === "REJECTED" ? "bad" : "mid"), s.oos_trades, s.exp_r == null ? "–" : s.exp_r.toFixed(3), s.pf == null ? "–" : s.pf.toFixed(2), s.dsr == null ? "–" : s.dsr.toFixed(2), s.pbo == null ? "–" : s.pbo.toFixed(2), el("span", "muted", (s.fails || []).join(" · "))]));
+      const f = $("rsFb"); f.replaceChildren();
+      f.appendChild(el("div", "callout", "Rules only propose breakouts. A LightGBM classifier, trained with purged walk-forward on " + (fb.events ?? "?") + " historical breakouts, predicts which will fail. It is used BEFORE entry (avoid the trade), never to manage it."));
+      const row = (a, b2) => { const d = el("div", "meter"); d.style.gridTemplateColumns = "200px 1fr"; d.append(el("span", "", a), el("span", "mono", b2)); return d; };
+      f.append(row("Base false-breakout rate", (fb.base_false_rate_pct ?? 0).toFixed(1) + "%"), row("False rate when model accepts", (fb.accepted_false_rate_pct ?? 0).toFixed(1) + "%"), row("False rate when model rejects", (fb.rejected_false_rate_pct ?? 0).toFixed(1) + "%"), row("Live cutoff P(false) >", String(fb.live_cutoff ?? "–")), row("Champion model", r.champion ? r.champion.version + " (AUC " + (r.champion.auc ?? 0).toFixed(3) + ")" : "none"), row("Health", (h.status || "unknown") + (h.detail ? " — " + h.detail : "")));
+      const folds = r.fb_folds || [];
+      if (folds.length) { const bars = el("div", "bars"); folds.forEach((x) => { const a = x.auc_false ?? x.auc ?? 0, d = el("div"); d.style.height = Math.max(4, (a - 0.4) / 0.4 * 100) + "%"; d.appendChild(el("span", "", a.toFixed(2))); d.appendChild(el("em", "", String(x.year ?? "").slice(0, 4))); bars.appendChild(d); }); bars.style.marginBottom = "18px"; f.appendChild(el("div", "muted", "AUC by walk-forward fold (0.50 = coin flip)")); f.appendChild(bars); }
+      const o = $("rsOther"); o.replaceChildren();
+      const xs = r.xsec || {}, im = r.intraday_ml || {};
+      o.appendChild(el("div", "callout", "Cross-sectional ranker (weekly top-10 of Nifty 100): rank IC " + (xs.mean_rank_IC ?? "–") + ", excess +" + (xs.top_vs_universe_excess_per_period_pct ?? "–") + "% per 5d (t=" + (xs.excess_tstat ?? "–") + "). Real but weak, and partly market timing. Used as a prior only."));
+      o.appendChild(el("div", "callout", "Intraday ML: out-of-sample AUC " + (im.oos_auc == null ? "–" : Number(im.oos_auc).toFixed(3)) + " over " + (im.sessions ?? "?") + " sessions → " + (im.verdict || "") + ". Intraday stays MANUAL; years of 5-minute history are needed before any conclusion."));
+      o.appendChild(el("div", "callout", "Context layer (earnings proximity, headlines, fundamentals) is live-only: earnings ≤3 days and severe-news keywords VETO; sentiment is shadow-logged, not trusted, because there is no point-in-time history to backtest it."));
+      const ex = r.experiments || {}, eb = $("rsExp"); eb.replaceChildren();
+      const gm = ex.gap_model || {}, fl = ex.feature_lab || {}, pl = ex.portfolio_lab || {};
+      if (gm.oos_r2 != null) eb.appendChild(el("div", "callout", "Overnight-gap model (US, Asia, crude, dollar, rupee, VIX → NIFTY open): out-of-sample R² " + gm.oos_r2.toFixed(2) + ", direction right " + (gm.sign_acc_all * 100).toFixed(0) + "% of days and " + (gm.sign_acc_top30pct_conviction * 100).toFixed(0) + "% when it is confident. A real, explainable signal; shown as “next open” on Overview and Swing. It did NOT improve the false-breakout filter."));
+      if (fl.base) eb.appendChild(el("div", "callout", "Extra features for the false-breakout model (same folds 2023-26): AUC base " + fl.base.auc + " · +delivery % " + fl["+delivery"].auc + " · +gap " + fl["+gap"].auc + " · both " + fl["+both"].auc + ". No gain, so they were NOT adopted. Delivery % even pointed the opposite way (high delivery → more failures: " + fl.univariate.false_rate_high_delivery_pct + "% vs " + fl.univariate.false_rate_low_delivery_pct + "%)."));
+      if (pl.ml_top20) eb.appendChild(el("div", "callout", "Monthly portfolio test (" + pl.period[0].slice(0, 4) + "–" + pl.period[1].slice(0, 4) + ", costs on actual turnover): NIFTY " + pl.nifty_buy_hold.cagr_pct + "% a year, max drop " + pl.nifty_buy_hold.max_dd_pct + "% · NIFTY with a simple trend gate " + "10.0%, max drop -16.8%" + " · ML top-20 gated " + pl.ml_top20_market_gated.cagr_pct + "%, Sharpe " + pl.ml_top20_market_gated.sharpe + ", max drop " + pl.ml_top20_market_gated.max_dd_pct + "%. Monthly trading fixes the cost problem that sank weekly trading, and the trend gate is the robust part. The stock-picking edge is NOT proven: today’s Nifty-100 members flatter every number (equal-weight universe " + pl.universe_equal_weight.cagr_pct + "% vs NIFTY " + pl.nifty_buy_hold.cagr_pct + "%), and it lagged NIFTY in 2022 and 2026. Candidate for paper trading, not promoted."));
+      const cv = $("rsCaveats"); cv.replaceChildren(); (r.caveats || []).concat(["Costs assumed: ~0.40% CNC round trip; verify against your Kotak plan.", "No ML technique guarantees profit; the system exists to avoid trading what has not been shown to work."]).forEach((t) => cv.appendChild(el("div", "", "• " + t)));
+    }
+
+    async function loadOps() {
+      let o; try { o = await getJ("/api/ops/status"); } catch (e) { toast("Operations failed to load: " + e, "err"); return; }
+      const dq = o.data_quality || {};
+      $("opKpis").replaceChildren(tile("Feed", o.feed_mode, "intraday cockpit feed"), tile("Live orders", o.live_orders_armed ? "ARMED" : "Disarmed", o.live_frozen ? "FROZEN by reconciler" : "no reconcile mismatch", o.live_orders_armed ? "amb" : "pos"),
+        tile("Alerts", o.telegram_alerts ? "Telegram on" : "Log only", o.telegram_alerts ? "critical events are pushed" : "set TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID", o.telegram_alerts ? "pos" : "amb"),
+        tile("Backups", String(o.backups.length), o.backups.length ? "latest " + o.backups[o.backups.length - 1] : "created after each Sync"));
+      table($("opLimits"), ["Limit", "Value"], Object.entries(o.limits).map(([k, v]) => [k.replace(/_/g, " "), v]).concat(Object.entries(o.profile || {}).map(([k, v]) => ["profile: " + k.replace(/_/g, " "), v]), [["capital (INR)", o.capital], ["swing mode", o.modes.swing], ["intraday mode", o.modes.intraday]]));
+      const rc = o.records || {}, rl = $("opRecords"); rl.replaceChildren(); rl.appendChild(el("span", rc.ok ? "pos" : "neg", rc.ok ? "✓ chain intact" : "✗ chain BROKEN at record " + rc.broken_at_id)); rl.appendChild(el("span", "muted", " · " + (rc.records ?? 0) + " ideas recorded · "));
+      const a = el("a", "linkish", "download CSV"); a.href = "/api/records?fmt=csv&limit=5000"; a.download = "advice_records.csv"; rl.appendChild(a);
+      const d = $("opDq"); d.replaceChildren();
+      if (!dq.checked) d.appendChild(el("div", "muted", "Runs on every Sync."));
+      else { d.appendChild(el("div", "banner " + (dq.failed ? "warn" : "ok"), dq.checked + " symbols checked · " + dq.failed + " flagged" + (dq.exclude && dq.exclude.length ? " · excluded from ideas: " + dq.exclude.join(", ") : "")));
+        Object.entries(dq.issues || {}).slice(0, 12).forEach(([s, p]) => d.appendChild(el("div", "muted", s + ": " + p.join("; ")))); d.appendChild(el("div", "muted", "Checks: stale bars, corrupt/non-positive prices, unadjusted split jumps, zero volume, calendar gaps.")); }
+      $("opBackups").textContent = o.backups.join("  ");
+      table($("opRuns"), ["#", "Started", "Result", "Options", "Steps"], o.sync_runs.map((r) => [r.id, r.started.replace("T", " "), vp(r.ok ? "OK" : "ERRORS", r.ok ? "good" : "bad"), Object.entries(r.options).filter(([, v]) => v === true).map(([k]) => k).join(", ") || "default",
+        el("span", "muted", r.steps.map((s) => s.name + (s.status === "ok" ? "✓" : "✗") + (s.seconds != null ? " " + s.seconds + "s" : "")).join(" · "))]));
+    }
+
+    function loadPage(name) { if (name === "intraday") loadIdMode(); ({ overview: loadOverview, swing: loadSwing, portfolio: loadPortfolio, research: loadResearch, ops: loadOps }[name] || (() => {}))(); }
+
+
+    // intraday: collapsible secondary panels + tax detail toggle
+    document.querySelectorAll(".collapsible").forEach((p) => {
+      const k = "col." + p.dataset.key, collapsed = store.get(k, true); p.classList.toggle("collapsed", collapsed);
+      p.querySelector(".panel-head").addEventListener("click", (e) => { if (e.target.closest("button")) return; p.classList.toggle("collapsed"); store.set(k, p.classList.contains("collapsed")); });
+    });
+    // intraday AUTO control
+    let idModeData = null;
+    async function loadIdMode() {
+      try { idModeData = (await getJ("/api/mode")).intraday; } catch (_) { return; }
+      const auto = idModeData.mode === "AUTO", bl = idModeData.auto_blockers || [];
+      $("idMode").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.m === idModeData.mode); b.classList.toggle("auto", b.dataset.m === "AUTO" && auto); });
+      $("idModeNote").textContent = auto ? "AUTO is on: after each 5-minute bar it takes the best approved card — as a PAPER trade unless live orders are armed and the intraday model approves. Exits: stop, target, model exit, daily-loss lock, 15:00 hard flat. Press Stop auto to halt."
+        : bl.length ? "Auto unavailable: " + bl.join("; ") : "Manual: you click every entry. Auto paper-trades the best card each 5-minute bar to build evidence (live only if armed + model-approved).";
+    }
+    $("idMode").querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
+      if (!idModeData || b.dataset.m === idModeData.mode) return;
+      if (b.dataset.m === "AUTO" && !(await confirmBox("Turn on intraday AUTO?", ["The system will enter trades by itself after each 5-minute bar while the market is open.",
+        "It trades PAPER unless live orders are ARMED and the intraday model approves (it does not today).", "Press “Stop auto” in the header at any time."], "Turn on AUTO", false))) return;
+      try { await call("/api/mode/intraday", "POST", { mode: b.dataset.m }); toast("Intraday mode: " + b.dataset.m, "ok"); } catch (e) { toast(e.message, "err"); }
+      loadIdMode();
+    }));
+    $("stripMore").addEventListener("click", () => { const s = $("intradayStrip"); s.classList.toggle("expanded"); $("stripMore").textContent = s.classList.contains("expanded") ? "Tax detail ▴" : "Tax detail ▾"; });
 
     // ---------------------------------------------------------------- swing rendering
     const view = { filter: store.get("filter", "all"), sort: store.get("sort", "score"), q: "", open: new Set(store.get("open", [])) };
@@ -927,6 +1206,7 @@
       d.appendChild(el("div", "muted", "How to trade it: " + p.type + ". " + p.exit_rule + "."));
       (c.avoid_reasons || []).forEach((x) => d.appendChild(el("div", "why", "✗ " + x)));
       (c.notes || []).forEach((x) => d.appendChild(el("div", "note", "• " + x)));
+      (c.portfolio_block || []).forEach((x) => d.appendChild(el("div", "why", "⛔ Portfolio limit: " + x)));
       const cx = c.context;
       if (cx && typeof cx === "object") {
         const bits = [];
@@ -939,10 +1219,12 @@
       }
       const a = el("div", "actions");
       if (c.decision === "TAKE_AT_OPEN") {
-        const pb = el("button", "btn buy", "Paper trade this");
+        const blocked = (c.portfolio_block || []).length > 0;
+        const pb = el("button", "btn buy", "Paper trade this"); if (blocked) { pb.disabled = true; pb.title = c.portfolio_block.join("; "); }
         pb.onclick = async () => { try { const r = await call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "PAPER" }); toast(r.message, "ok"); loadSwing(); } catch (e) { toast(e.message, "err"); } };
         const lb = el("button", "btn sell", "Place live order…"), gate = swData && swData.live_gate;
-        if (gate && gate !== "open") { lb.classList.add("ghost"); lb.title = gate; lb.onclick = () => toast(gate, "warn"); }
+        if (blocked) { lb.disabled = true; lb.title = c.portfolio_block.join("; "); }
+        else if (gate && gate !== "open") { lb.classList.add("ghost"); lb.title = gate; lb.onclick = () => toast(gate, "warn"); }
         else lb.onclick = async () => {
           if (!(await confirmBox("Place LIVE delivery order?", [c.symbol + " · buy " + p.qty + " @ limit ≤ ₹" + num(p.entry_limit), "Stop ₹" + num(p.stop_loss) + " · target ₹" + num(p.target) + " · risk " + inr(p.risk_inr),
             "Sent as an after-market limit order for the next open (CNC). A protective stop is placed once it fills."], "Place order", true))) return;
@@ -1009,7 +1291,7 @@
       vb.textContent = v.status === "PROMOTED" ? "✓ Validated strategy: " + (v.strategies || []).join(", ") : "ⓘ Research ideas only — no swing strategy has passed the out-of-sample promotion gate. Paper-trade to build evidence; live orders and Auto are locked.";
       const r = d.regime || {}, mk = $("kMarket");
       mk.textContent = r.size_multiplier === 1 ? "With the market" : r.size_multiplier === 0 ? "Stand aside" : "Half size"; mk.className = "v " + (r.size_multiplier === 1 ? "pos" : r.size_multiplier === 0 ? "neg" : "amb");
-      $("kMarketSub").textContent = "VIX " + r.vix + " · NIFTY 20d " + r.nifty_ret20_pct + "% · S&P " + (r.spx_ok ? "ok" : "risk-off");
+      $("kMarketSub").textContent = "VIX " + r.vix + " · NIFTY 20d " + r.nifty_ret20_pct + "% · S&P " + (r.spx_ok ? "ok" : "risk-off") + gapTxt(r);
       const h = d.health || {}, m = d.model || {}, kv = $("kModel");
       kv.textContent = ({ OK: "Healthy", INSUFFICIENT_DATA: "Unproven live", DEGRADED: "Degraded", STALE: "Stale data" })[h.status] || h.status;
       kv.className = "v " + (h.status === "OK" ? "pos" : h.status === "DEGRADED" || h.status === "STALE" ? "neg" : "amb");
@@ -1076,7 +1358,7 @@
       if (s.running) sawRun = true;
       renderSync(s);
       if (s.running) { wasRunning = true; syncTimer = setTimeout(pollSync, 1000); }
-      else { syncTimer = null; if (wasRunning) { wasRunning = false; toast(s.ok ? "Sync complete" : "Sync finished with errors — see the panel", s.ok ? "ok" : "err"); if (!$("swingTab").classList.contains("hidden")) loadSwing(); } }
+      else { syncTimer = null; if (wasRunning) { wasRunning = false; toast(s.ok ? "Sync complete" : "Sync finished with errors — see the panel", s.ok ? "ok" : "err"); loadPage(store.get("tab", "overview")); } }
     }
     $("spClose").addEventListener("click", () => { dismissed = true; $("syncPanel").classList.add("hidden"); });
     $("btnSync").addEventListener("click", async () => {
@@ -1092,8 +1374,9 @@
     });
 
     // ---------------------------------------------------------------- boot + gentle auto-refresh
-    setInterval(() => { if (!document.hidden && !$("swingTab").classList.contains("hidden") && !wasRunning) loadSwing(); }, 60000);
-    showTab(new URLSearchParams(location.search).get("tab") || store.get("tab", "intraday"));
+    setInterval(() => { if (!document.hidden && !wasRunning) loadPage(store.get("tab", "overview")); }, 60000);
+    showTab(new URLSearchParams(location.search).get("tab") || store.get("tab", "overview"));
+    fetch("/api/swing/suggestions").then((r) => r.json()).then((d) => { if (d.available) $("swCount").textContent = d.suggestions.filter((c) => c.decision === "TAKE_AT_OPEN").length || d.suggestions.length; }).catch(() => {});
     pollSync();
   })();
   </script>

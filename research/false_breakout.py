@@ -144,7 +144,11 @@ def _fit(x, y):
     return _Model(lgb.train(params, lgb.Dataset(x.astype(float), label=np.asarray(y, float)), num_boost_round=250))
 
 
-def walk_forward_ml(ev: pd.DataFrame, first_test_year: int = 2020, embargo_days: int = 14):
+def walk_forward_ml(ev: pd.DataFrame, first_test_year: int = 2020, embargo_days: int = 14, features: list[str] | None = None,
+                    min_train_date: str | None = None):
+    features = features or FEATURES
+    if min_train_date:
+        ev = ev[ev["signal_date"] >= pd.Timestamp(min_train_date)]
     kept, aucs, folds = [], [], []
     for yr in range(first_test_year, int(ev["signal_date"].dt.year.max()) + 1):
         t0, t1 = pd.Timestamp(f"{yr}-01-01"), pd.Timestamp(f"{yr + 1}-01-01")
@@ -157,15 +161,15 @@ def walk_forward_ml(ev: pd.DataFrame, first_test_year: int = 2020, embargo_days:
         fit_set, val = train[train["signal_date"] < v0], train[train["signal_date"] >= v0]
         if len(fit_set) < 800 or len(val) < 300 or fit_set["false_bo"].nunique() < 2:
             continue
-        model = _fit(fit_set[FEATURES], fit_set["false_bo"])
-        pv = model.predict_proba(val[FEATURES])[:, 1]
+        model = _fit(fit_set[features], fit_set["false_bo"])
+        pv = model.predict_proba(val[features])[:, 1]
         best_c, best_v = None, -9
         for q in (0.3, 0.4, 0.5, 0.6, 0.7):
             c = float(np.quantile(pv, q))
             keep = val[pv <= c]
             if len(keep) >= 0.2 * len(val) and keep["net_ret"].mean() > best_v:
                 best_c, best_v = c, float(keep["net_ret"].mean())
-        pt = model.predict_proba(test[FEATURES])[:, 1]
+        pt = model.predict_proba(test[features])[:, 1]
         t = test.copy()
         t["p_false"] = pt
         t["ml_keep"] = pt <= (best_c if best_c is not None else -1)

@@ -438,7 +438,7 @@ class StateLedger:
                            COALESCE(SUM(pred_slippage), 0),
                            COALESCE(SUM(actual_slippage), 0),
                            COALESCE(SUM(CASE WHEN net_pre_tax_pnl > 0 THEN 1 ELSE 0 END), 0)
-                    FROM speculative_ledger WHERE fy_label = ?
+                    FROM speculative_ledger WHERE fy_label = ? AND mode != 'PAPER'
                     """,
                     [fy_label],
                 ).fetchone()
@@ -455,9 +455,14 @@ class StateLedger:
                            COALESCE(SUM(pred_slippage), 0),
                            COALESCE(SUM(actual_slippage), 0),
                            COALESCE(SUM(CASE WHEN net_pre_tax_pnl > 0 THEN 1 ELSE 0 END), 0)
-                    FROM speculative_ledger
+                    FROM speculative_ledger WHERE mode != 'PAPER'
                     """
                 ).fetchone()
+            paper = self._con.execute(
+                "SELECT COUNT(*), COALESCE(SUM(net_pre_tax_pnl), 0), COALESCE(SUM(CASE WHEN net_pre_tax_pnl > 0 THEN 1 ELSE 0 END), 0) "
+                "FROM speculative_ledger WHERE mode = 'PAPER'" + (" AND fy_label = ?" if fy_label else ""),
+                [fy_label] if fy_label else [],
+            ).fetchone()
 
         n = int(row[0] or 0)
         wins = int(row[9] or 0)
@@ -474,6 +479,9 @@ class StateLedger:
             "pred_slippage": round(float(row[7]), 2),
             "actual_slippage": round(float(row[8]), 2),
             "slippage_drift": round(float(row[8]) - float(row[7]), 2),
+            "paper_trades": int(paper[0] or 0),
+            "paper_net_pre_tax": round(float(paper[1] or 0), 2),
+            "paper_win_rate": round(100.0 * int(paper[2] or 0) / int(paper[0]), 1) if paper[0] else 0.0,
         }
 
     def recent_ledger(self, limit: int = 100) -> list[dict[str, Any]]:

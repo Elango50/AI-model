@@ -1,0 +1,21 @@
+{
+  "n": 1725,
+  "oos_r2": 0.19952143522241395,
+  "corr": 0.4604167814306958,
+  "sign_acc_all": 0.7026086956521739,
+  "sign_acc_top30pct_conviction": 0.8436293436293436,
+  "gap_std_pct": 0.7225692627267234,
+  "resid_std_pct": 0.645275439880629,
+  "inputs": [
+    "SPX",
+    "NASDAQ",
+    "NIKKEI",
+    "HSI",
+    "DXY",
+    "BRENT",
+    "US10Y",
+    "USDINR",
+    "INDIAVIX"
+  ],
+  "method": "ridge, expanding walk-forward by year, all inputs strictly before the India open"
+}

@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-22T01:37:07",
+  "H": 21,
+  "K": 20,
+  "target_vol": 0.12,
+  "round_trip_cost_pct": 0.4,
+  "period": [
+    "2020-01-01",
+    "2026-11-17"
+  ],
+  "avg_monthly_turnover_pct": 54.2,
+  "nifty_buy_hold": {
+    "periods": 82,
+    "cagr_pct": 11.7,
+    "sharpe": 0.7,
+    "vol_pct": 18.4,
+    "max_dd_pct": -31.4,
+    "hit_pct": 65.9
+  },
+  "universe_equal_weight": {
+    "periods": 82,
+    "cagr_pct": 24.8,
+    "sharpe": 1.18,
+    "vol_pct": 20.9,
+    "max_dd_pct": -33.0,
+    "hit_pct": 68.3
+  },
+  "momentum_12_1_no_ml": {
+    "periods": 82,
+    "cagr_pct": 21.7,
+    "sharpe": 0.95,
+    "vol_pct": 24.1,
+    "max_dd_pct": -41.1,
+    "hit_pct": 64.6
+  },
+  "ml_top20": {
+    "periods": 82,
+    "cagr_pct": 36.1,
+    "sharpe": 1.45,
+    "vol_pct": 23.4,
+    "max_dd_pct": -33.9,
+    "hit_pct": 68.3
+  },
+  "ml_top20_market_gated": {
+    "periods": 82,
+    "cagr_pct": 26.4,
+    "sharpe": 1.51,
+    "vol_pct": 16.5,
+    "max_dd_pct": -10.9,
+    "hit_pct": 43.9
+  },
+  "ml_gated_vol_targeted": {
+    "periods": 82,
+    "cagr_pct": 20.0,
+    "sharpe": 1.43,
+    "vol_pct": 13.4,
+    "max_dd_pct": -10.9,
+    "hit_pct": 43.9
+  },
+  "by_year_pct": {
+    "nifty": {
+      "2020": 17.1,
+      "2021": 27.4,
+      "2022": -0.3,
+      "2023": 19.5,
+      "2024": 12.7,
+      "2025": 8.1,
+      "2026": -1.8
+    },
+    "universe_ew": {
+      "2020": 26.7,
+      "2021": 53.7,
+      "2022": 13.4,
+      "2023": 46.8,
+      "2024": 19.4,
+      "2025": 15.4,
+      "2026": 2.0
+    },
+    "ml_gated": {
+      "2020": 55.7,
+      "2021": 57.2,
+      "2022": -1.6,
+      "2023": 34.3,
+      "2024": 24.8,
+      "2025": 26.8,
+      "2026": -3.3
+    },
+    "ml_gated_vol": {
+      "2020": 36.0,
+      "2021": 32.8,
+      "2022": -1.8,
+      "2023": 32.5,
+      "2024": 20.3,
+      "2025": 27.1,
+      "2026": -3.4
+    }
+  },
+  "ml_gated_vol_targeted_cost_plus50pct": {
+    "periods": 82,
+    "cagr_pct": 19.2,
+    "sharpe": 1.38,
+    "vol_pct": 13.4,
+    "max_dd_pct": -11.0,
+    "hit_pct": 42.7
+  },
+  "top_names_share_of_picks_pct": {
+    "BAJAJHLDNG": 3.5,
+    "POWERINDIA": 3.4,
+    "SOLARINDS": 3.0,
+    "HINDZINC": 2.9,
+    "CGPOWER": 2.9,
+    "TORNTPHARM": 2.5,
+    "ADANIENSOL": 2.4,
+    "BOSCHLTD": 2.4
+  },
+  "gated_vol_targeted_excess_vs_nifty_per_month_pct": 0.53,
+  "excess_tstat": 0.91
+}

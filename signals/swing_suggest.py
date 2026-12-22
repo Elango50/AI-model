@@ -20,6 +20,8 @@ import pandas as pd
 import pytz
 import yaml
 
+from execution import portfolio_risk
+from research import dq as dq_mod
 from research.universe import swing_universe
 from research.costs import CostModel
 from research.data import BENCH_NAME, EXTRAS, load_daily, refresh_recent
@@ -28,12 +30,14 @@ from research.strategies import market_context, prepare
 from ops import outcomes
 from ops.model_registry import current_champion
 from ops.store import Store
+from . import tradability
 from .context import fetch_context, veto_reasons
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_JSON = ROOT / "data" / "suggestions" / "swing_latest.json"
 OUT_MD = ROOT / "reports" / "swing_suggestions.md"
 IST = pytz.timezone("Asia/Kolkata")
+ADV_PART_PCT = portfolio_risk.limits()["max_adv_participation_pct"]
 RISK_PCT, MAX_POS_PCT, STOP_BUF_ATR, MAX_RISK_ATR, CHASE_ATR, RR, HOLD = 0.5, 15.0, 0.5, 2.5, 0.2, 2.0, 10
 
 
@@ -83,14 +87,22 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
         print("incremental refresh:", refresh_recent(symbols))
     data = load_daily(symbols)
     note = _drop_partial_bar(data)
+    dq = dq_mod.check_all(data, {BENCH_NAME, *EXTRAS})
+    store.put("data_quality", dq)
+    bad = set(dq["exclude"])
     bench = data[BENCH_NAME]["close"]
     ctx = market_context(data)
     asof = bench.index[-1]
     skip = {BENCH_NAME, *EXTRAS}
-    feats = {s: prepare(d, bench, ctx) for s, d in data.items() if s not in skip and len(d) > 300 and d.index[-1] == asof}
+    feats = {s: prepare(d, bench, ctx) for s, d in data.items() if s not in skip and s not in bad and len(d) > 300 and d.index[-1] == asof}
     r = ctx.loc[asof]
     regime = {k: bool(r[k]) for k in ("nifty_up", "nifty_strong", "spx_ok", "vix_ok", "mkt_full")}
     regime.update(vix=round(float(r["vix_level"]), 1), nifty_ret20_pct=round(float(r["nifty_ret20"]) * 100, 1))
+    try:
+        from research import gap_model
+        regime["expected_gap"] = gap_model.predict_next()      # structural: US/Asia/crude/FX since the Indian close
+    except Exception as e:                                       # informational only: never block suggestions
+        regime["expected_gap"] = {"error": f"{type(e).__name__}: {e}"}
     size_mult = 1.0 if regime["mkt_full"] else (0.5 if regime["nifty_up"] else 0.0)
     regime["size_multiplier"] = size_mult
     regime["stance"] = ("FULL: with the market" if size_mult == 1.0 else
@@ -129,6 +141,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
 
     say("fetching company context (results dates, headlines) for %d candidates…" % len(cand))
     cctx = fetch_context(cand["sym"].tolist()) if with_context else {}
+    series, deny = tradability.series_map(), tradability.restricted()
     say("scoring candidates and building trade plans…")
     cards, watch = [], []
     for _, row in cand.iterrows():
@@ -153,6 +166,9 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
             reasons_avoid.append("overextended (RSI>75 or >25% above SMA50)")
         cx = cctx.get(s, {})
         reasons_avoid += veto_reasons(cx)
+        t_veto, t_notes = tradability.check(s, f, series, deny, cx.get("ex_div_in_days") if cx else None, HOLD)
+        reasons_avoid += t_veto
+        notes += t_notes
         vol_ratio = float(x["vol_ratio"]) if np.isfinite(x["vol_ratio"]) else float("nan")
         if triggered and not (vol_ratio >= 1.5):
             notes.append(f"volume {vol_ratio:.1f}x avg (<1.5x): weak confirmation")
@@ -166,7 +182,12 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
             reasons_avoid.append(f"too far above structure (risk {risk/atr:.1f} ATR > {MAX_RISK_ATR})")
         target = _round_tick(entry + RR * risk)
         risk_budget = capital * RISK_PCT / 100 * size_mult
-        qty = int(min(math.floor(risk_budget / risk) if risk > 0 else 0, math.floor(capital * MAX_POS_PCT / 100 / entry)))
+        adv_sh = float(f["volume"].rolling(20).mean().iloc[-1])
+        adv_cap = int(math.floor(adv_sh * ADV_PART_PCT / 100)) if np.isfinite(adv_sh) else 0
+        qty0 = int(min(math.floor(risk_budget / risk) if risk > 0 else 0, math.floor(capital * MAX_POS_PCT / 100 / entry)))
+        qty = min(qty0, adv_cap)
+        if qty < qty0:
+            notes.append(f"size capped to {qty} sh = {ADV_PART_PCT:g}% of 20d avg volume (liquidity)")
         if qty < 1 and size_mult > 0:
             reasons_avoid.append("1 share exceeds risk budget at this capital")
         cm = CostModel.cnc(notional=max(qty, 1) * entry)
@@ -189,7 +210,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
                      "est_cost_inr": round(cost_inr, 0), "net_rr_after_cost": round(net_rr, 2),
                      "exit_rule": "stop and target are fixed at entry; send the protective stop to the broker with the entry"},
             "avoid_reasons": reasons_avoid, "notes": notes,
-            "context": {k: cx for k, cx in cx.items() if k in ("next_earnings", "earnings_in_days", "sentiment_shadow", "rev_growth_yoy_pct", "profit_growth_yoy_pct", "headlines")} if cx else "not fetched",
+            "context": {k: cx for k, cx in cx.items() if k in ("next_earnings", "earnings_in_days", "ex_div_in_days", "sentiment_shadow", "rev_growth_yoy_pct", "profit_growth_yoy_pct", "headlines")} if cx else "not fetched",
         }
         (cards if decision != "AVOID" else watch).append(card)
     cards.sort(key=lambda c: (c["decision"] != "TAKE_AT_OPEN", -c["momentum_score"]))
@@ -198,7 +219,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
            "validation": _validation_status(), "model": {"false_breakout_cutoff": cutoff, "recent_false_rate_30d": round(recent_false, 3),
                                                           "breadth50": round(breadth, 3), "oos_auc": round(rep.get("mean_oos_auc", 0), 3)},
            "suggestions": cards, "avoid": watch,
-           "eligible_uptrend_liquid": int(len(t)), "disclaimer": "Research output, not investment advice. Context layers (news, results, fundamentals) are live-only and unvalidated."}
+           "eligible_uptrend_liquid": int(len(t)), "data_quality": {k: dq[k] for k in ("checked", "failed", "exclude")}, "disclaimer": "Research output, not investment advice. Context layers (news, results, fundamentals) are live-only and unvalidated."}
     out["model"]["version"] = champ["version"]
     out["health"] = outcomes.model_health(store, cutoff, data_asof=str(asof.date()))
     store.put("model_health", out["health"])

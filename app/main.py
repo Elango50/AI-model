@@ -20,11 +20,12 @@ from pydantic import BaseModel, Field
 
 from app import security
 from core.screener_engine import CoPilotEngine
-from execution import modes
+from execution import modes, portfolio_risk
 from execution.swing_book import SwingBook
 from ops import logging_setup
 from ops.pipeline import build_steps, current_card_map, make_gate
 from ops.store import Store
+from research.universe import swing_universe
 from ops.sync import SyncManager
 from signals import swing_suggest
 
@@ -34,6 +35,10 @@ logging_setup.setup()
 store = Store()
 book = SwingBook(store)
 _broker = lambda: getattr(engine, "kotak", None)  # noqa: E731
+# Intraday AUTO plumbing: the engine asks the mode store whether AUTO is on, and reports every automated action to the audit log.
+engine.auto_mode_fn = lambda: modes.get_mode(store, "intraday") == "AUTO"
+engine.auto_audit_fn = lambda action, detail, ok=True: store.audit(action, detail, ok=ok)
+engine.auto_off_fn = lambda why: (store.put("mode:intraday", "MANUAL"), store.audit("auto.intraday.disengaged", why, ok=False))
 sync_mgr = SyncManager(store, build_steps(
     store, book, _broker,
     {"intraday_backfill": lambda: engine.run_market_backfill(), "triple_barrier_train": lambda: engine.run_triple_barrier_train()},
@@ -197,6 +202,12 @@ async def kotak_connect(req: KotakLoginReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.post("/api/kotak/backfill")
+async def kotak_backfill() -> dict[str, Any]:
+    """Fill today's missing 5m history for symbols that were rate-limited at connect time (no re-login needed)."""
+    return await asyncio.to_thread(engine.backfill_missing)
+
+
 @app.post("/api/kotak/disconnect")
 async def kotak_disconnect() -> dict[str, Any]:
     ok, msg = engine.disconnect_kotak()
@@ -209,6 +220,7 @@ async def kotak_disconnect() -> dict[str, Any]:
 @app.post("/api/live/arm")
 async def live_arm(req: LiveArmReq) -> dict[str, Any]:
     ok, msg = engine.arm_live(req.confirm_phrase)
+    store.audit("live.arm", msg, ok=ok)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     return {"ok": True, "message": msg, "live_orders_armed": engine.live_orders_armed}
@@ -217,6 +229,7 @@ async def live_arm(req: LiveArmReq) -> dict[str, Any]:
 @app.post("/api/live/disarm")
 async def live_disarm() -> dict[str, Any]:
     ok, msg = engine.disarm_live()
+    store.audit("live.disarm", msg, ok=ok)
     if not ok:
         raise HTTPException(status_code=409, detail=msg)
     return {"ok": True, "live_orders_armed": False}
@@ -285,7 +298,7 @@ async def reflector_weekly() -> dict[str, Any]:
 
 @app.get("/api/export/ledger.csv")
 async def export_ledger_csv():
-    rows = engine.ledger.recent_ledger(limit=5000)
+    rows = [r for r in engine.ledger.recent_ledger(limit=5000) if r.get("mode") != "PAPER"]   # simulated trades are not tax records
     cols = [
         "trade_id", "fy_label", "trade_date", "symbol", "side", "product", "mode", "qty",
         "planned_entry", "actual_entry", "actual_exit", "sl_price", "target_price",
@@ -332,8 +345,23 @@ def _health() -> str:
     return (store.get("model_health") or {}).get("status", "unknown")
 
 
+def _pf() -> tuple[list[dict], list[float], float, dict[str, str]]:
+    """(active positions, closed net P&L in time order, capital, sector map) for portfolio-limit checks."""
+    closed = store.query("SELECT net_pnl FROM swing_positions WHERE status='CLOSED' AND net_pnl IS NOT NULL ORDER BY exit_date, id")
+    sectors = {u.symbol: u.sector for u in swing_universe()}
+    return book.active(), [r["net_pnl"] for r in closed], swing_suggest._capital(), sectors
+
+
+def _month_pnl() -> float:
+    from datetime import date
+    m = date.today().strftime("%Y-%m")
+    r = store.query("SELECT COALESCE(SUM(net_pnl),0) s FROM swing_positions WHERE status='CLOSED' AND exit_date LIKE ?", [m + "%"])
+    return float(r[0]["s"])
+
+
 @app.post("/api/sync/start")
 async def sync_start(req: SyncReq) -> dict[str, Any]:
+    store.audit("sync.start", json.dumps(req.model_dump()))
     ok, msg = sync_mgr.start(req.model_dump())
     if not ok:
         raise HTTPException(status_code=409, detail=msg)
@@ -351,6 +379,11 @@ async def swing_suggestions() -> dict[str, Any]:
         return {"available": False, "sync": sync_mgr.status()}
     data = json.loads(swing_suggest.OUT_JSON.read_text(encoding="utf-8"))
     blockers = modes.auto_blockers("swing", promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")
+    act, cl, cap, sec = _pf()
+    for c in data.get("suggestions", []):
+        ok, why = portfolio_risk.check(c, act, cl, cap, sec, month_pnl=_month_pnl())
+        c["portfolio_block"] = [] if ok else why
+    data["portfolio"] = portfolio_risk.usage(act, cl, cap, sec, month_pnl=_month_pnl())
     return {"available": True, "mode": modes.get_mode(store, "swing"), "auto_blockers": blockers, "sync": sync_mgr.status(),
             "live_gate": make_gate(store, _broker)("LIVE")[1] or "open", **data}
 
@@ -371,7 +404,15 @@ async def swing_enter(req: SwingEnterReq) -> dict[str, Any]:
     card = cards.get(req.symbol.upper())
     if card is None:
         raise HTTPException(status_code=404, detail=f"{req.symbol} is not a current actionable card")
+    act, cl, cap, sec = _pf()
+    from datetime import date as _d
+    pok, why = portfolio_risk.check(card, act, cl, cap, sec, month_pnl=_month_pnl())
+    why = why + (portfolio_risk.order_guard(card, asof or "", "PAPER", 0, _d.today().isoformat()) if req.mode.upper() == "PAPER" else [])
+    if not pok or why:
+        store.audit("swing.enter.blocked", f"{req.symbol} {req.mode}: {'; '.join(why)}", ok=False)
+        raise HTTPException(status_code=400, detail="Portfolio limit: " + "; ".join(why))
     ok, msg, pid = await asyncio.to_thread(book.enter, card, asof, req.mode, make_gate(store, _broker), _broker())
+    store.audit("swing.enter" if ok else "swing.enter.blocked", f"{req.symbol} {req.mode}: {msg}", ok=ok)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     return {"ok": True, "message": msg, "id": pid}
@@ -393,6 +434,7 @@ async def swing_exit(req: SwingExitReq) -> dict[str, Any]:
         if b is None or not getattr(b, "live_orders_armed", False):
             raise HTTPException(status_code=400, detail="Kotak not connected/armed")
         ok, msg = await asyncio.to_thread(book.live_exit, req.id, b, last)
+    store.audit("swing.exit" if ok else "swing.exit.failed", f"id={req.id} {rows[0]['symbol']} {rows[0]['mode']}: {msg}", ok=ok)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     return {"ok": True, "message": msg}
@@ -401,12 +443,13 @@ async def swing_exit(req: SwingExitReq) -> dict[str, Any]:
 @app.get("/api/mode")
 async def get_modes() -> dict[str, Any]:
     return {t: {"mode": modes.get_mode(store, t),
-                "auto_blockers": modes.auto_blockers(t, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")} for t in modes.TABS}
+                "auto_blockers": modes.auto_blockers(t, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE", live_feed=engine.feed_mode == "KOTAK")} for t in modes.TABS}
 
 
 @app.post("/api/mode/{tab}")
 async def set_mode(tab: str, req: ModeReq) -> dict[str, Any]:
-    ok, msg = modes.set_mode(store, tab, req.mode, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")
+    ok, msg = modes.set_mode(store, tab, req.mode, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE", live_feed=engine.feed_mode == "KOTAK")
+    store.audit("mode.set", f"{tab} -> {req.mode}: {msg}", ok=ok)
     if not ok:
         raise HTTPException(status_code=409, detail=msg)
     return {"ok": True, "message": msg}
@@ -415,6 +458,7 @@ async def set_mode(tab: str, req: ModeReq) -> dict[str, Any]:
 @app.post("/api/flatten_all")
 async def flatten_all() -> dict[str, Any]:
     """Panic button: both tabs to MANUAL, cancel all PENDING paper/live entries. Open positions are NOT auto-sold (use Exit)."""
+    store.audit("flatten_all", "panic: modes -> MANUAL, pending cancelled")
     for t in modes.TABS:
         store.put(f"mode:{t}", "MANUAL")
     pend = book.positions(("PENDING",))
@@ -427,6 +471,107 @@ async def flatten_all() -> dict[str, Any]:
                 pass
         store.execute("UPDATE swing_positions SET status='CANCELLED', exit_reason='PANIC', note='flatten_all' WHERE id=?", [p["id"]])
     return {"ok": True, "modes": "MANUAL", "pending_cancelled": len(pend), "open_positions_remaining": len(book.positions(("OPEN", "EXIT_DUE", "EXITING")))}
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+@app.get("/api/performance")
+async def performance() -> dict[str, Any]:
+    """Closed swing-book analytics: equity curve, drawdown, expectancy, by-exit-reason."""
+    rows = store.query("SELECT symbol,mode,entry_px,exit_px,qty,stop,net_pnl,exit_reason,entry_date,exit_date FROM swing_positions "
+                       "WHERE status='CLOSED' AND net_pnl IS NOT NULL ORDER BY exit_date, id")
+    cap = swing_suggest._capital()
+    pnl = [r["net_pnl"] for r in rows]
+    cum, curve, peak, mdd = 0.0, [], 0.0, 0.0
+    for r in rows:
+        cum += r["net_pnl"]
+        peak = max(peak, cum)
+        mdd = min(mdd, cum - peak)
+        curve.append({"date": r["exit_date"], "equity": round(cum, 2)})
+    wins = [x for x in pnl if x > 0]
+    losses = [x for x in pnl if x <= 0]
+    rmult = []
+    for r in rows:
+        risk = (r["entry_px"] - r["stop"]) * r["qty"] if r["entry_px"] and r["stop"] else 0
+        if risk > 0:
+            rmult.append(r["net_pnl"] / risk)
+    by = {}
+    for r in rows:
+        k = r["exit_reason"] or "?"
+        b = by.setdefault(k, {"n": 0, "pnl": 0.0})
+        b["n"] += 1
+        b["pnl"] = round(b["pnl"] + r["net_pnl"], 2)
+    return {"n": len(rows), "net_pnl": round(sum(pnl), 2), "return_pct": round(sum(pnl) / cap * 100, 2) if cap else None,
+            "win_rate_pct": round(100 * len(wins) / len(pnl), 1) if pnl else None,
+            "profit_factor": round(sum(wins) / abs(sum(losses)), 2) if losses and sum(losses) else None,
+            "avg_win": round(sum(wins) / len(wins), 2) if wins else None, "avg_loss": round(sum(losses) / len(losses), 2) if losses else None,
+            "expectancy_r": round(sum(rmult) / len(rmult), 3) if rmult else None, "max_drawdown": round(mdd, 2),
+            "tax": __import__("research.tax", fromlist=["estimate"]).estimate(store.query("SELECT net_pnl,entry_px,exit_px,qty,exit_date FROM swing_positions WHERE status='CLOSED'")),
+            "by_exit": by, "curve": curve[-300:], "min_trades_for_confidence": 30}
+
+
+@app.get("/api/research/summary")
+async def research_summary() -> dict[str, Any]:
+    reg = _read_json(Path("models/strategy_registry.json"))
+    fb = _read_json(Path("models/false_breakout_report.json"))
+    xs = _read_json(Path("models/xsec_rank_report.json"))
+    tb = _read_json(Path("models/tb_ml_report.json"))
+    strategies = [{"name": k, "verdict": v.get("verdict"), "fails": v.get("fails", [])[:3],
+                   **{m: (v.get("metrics") or {}).get(m) for m in ("oos_trades", "exp_r", "pf", "dsr", "pbo", "win_rate", "cagr", "max_dd")}} for k, v in (reg.get("strategies") or {}).items()]
+    from ops.model_registry import current_champion
+    ch = current_champion()
+    return {"swing_validation": swing_suggest._validation_status(), "gate": reg.get("gate"), "cost_pct": reg.get("round_trip_cost_pct"),
+            "n_trials": reg.get("n_trials"), "benchmark": reg.get("benchmark_buy_hold"), "caveats": reg.get("caveats", []),
+            "data_range": reg.get("data_range"), "strategies": strategies,
+            "false_breakout": {k: fb.get(k) for k in ("events", "base_false_rate_pct", "mean_oos_auc", "accepted_false_rate_pct", "rejected_false_rate_pct", "live_cutoff", "generated_at")},
+            "fb_folds": fb.get("folds", []), "fb_variants": fb.get("variants", []),
+            "champion": None if not ch else {"version": ch["version"], "auc": ch["report"].get("mean_oos_auc")},
+            "xsec": {k: xs.get(k) for k in ("mean_rank_IC", "top_vs_universe_excess_per_period_pct", "excess_tstat", "topK_ungated", "top_features")},
+            "intraday_ml": {"oos_auc": tb.get("oos_auc"), "holdout_auc": tb.get("promotion_holdout_auc"), "sessions": tb.get("sessions"),
+                            "trained": tb.get("trained_at_ist"), "verdict": "NO EDGE (AUC ~0.5, 60 sessions)" if (tb.get("oos_auc") or 0) < 0.55 else "check holdout"},
+            "model_health": store.get("model_health"), "data_quality": store.get("data_quality"),
+            "experiments": {"feature_lab": _read_json(Path("models/feature_lab_report.json")), "portfolio_lab": _read_json(Path("models/portfolio_lab_report.json")),
+                            "gap_model": _read_json(Path("models/gap_model_report.json"))}}
+
+
+@app.get("/api/ops/status")
+async def ops_status() -> dict[str, Any]:
+    runs = store.query("SELECT id,started,finished,ok,options,steps FROM sync_runs ORDER BY id DESC LIMIT 12")
+    for r in runs:
+        r["steps"] = json.loads(r["steps"] or "[]")
+        r["options"] = json.loads(r["options"] or "{}")
+    bdir = store.path.parent / "backups"
+    backups = sorted(p.name for p in bdir.glob("ops_*.sqlite"))[-5:] if bdir.exists() else []
+    import os
+    return {"live_orders_armed": engine.live_orders_armed, "live_frozen": bool(store.get("live_frozen", False)),
+            "reconcile": store.get("reconcile"), "modes": {t: modes.get_mode(store, t) for t in modes.TABS},
+            "feed_mode": getattr(engine, "feed_mode", "MOCK"), "telegram_alerts": bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")),
+            "limits": portfolio_risk.limits(), "profile": portfolio_risk.profile(), "records": store.verify_advice(), "sync_runs": runs, "backups": backups, "data_quality": store.get("data_quality"),
+            "model_health": store.get("model_health"), "capital": swing_suggest._capital()}
+
+
+@app.get("/api/records")
+async def advice_records(limit: int = 200, fmt: str = "json"):
+    """Hash-chained record of every idea shown (what, when, why). `fmt=csv` for export."""
+    rows = store.query("SELECT id,ts,asof,symbol,decision,payload,hash FROM advice_record ORDER BY id DESC LIMIT ?", [max(1, min(limit, 5000))])
+    if fmt == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "ts", "asof", "symbol", "decision", "payload_json", "hash"])
+        for r in rows:
+            w.writerow([r["id"], r["ts"], r["asof"], r["symbol"], r["decision"], r["payload"], r["hash"]])
+        return Response(content=buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=advice_records.csv"})
+    return {"verify": store.verify_advice(), "rows": [{k: v for k, v in r.items() if k != "payload"} for r in rows]}
+
+
+@app.get("/api/audit")
+async def audit_log(limit: int = 100) -> dict[str, Any]:
+    return {"rows": store.query("SELECT ts,action,detail,ok FROM audit_log ORDER BY id DESC LIMIT ?", [max(1, min(limit, 500))])}
 
 
 @app.get("/api/metrics")
