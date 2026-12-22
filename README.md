@@ -24,7 +24,7 @@ Open **http://127.0.0.1:8000**.
 
 ## Active Architecture
 
-`app/main.py` starts `CoPilotEngine(feed_mode="MOCK")`. MOCK prices are simulator output, not quotes. Connect Kotak in the cockpit to switch to broker ticks; confirm the displayed `feed_mode` and `candle_source` before acting. The `core/engine.py`, `core/broker.py`, and `config/settings.yaml` paths below are legacy and are not the active execution path.
+`app/main.py` starts `CoPilotEngine(feed_mode="MOCK")`. MOCK prices are simulator output, not quotes. Connect Kotak in the cockpit to switch to broker ticks; confirm the displayed `feed_mode` and `candle_source` before acting.
 
 | Phase | Capability | Key Modules |
 | --- | --- | --- |
