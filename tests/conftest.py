@@ -1,9 +1,15 @@
 """Tests never touch the network clock: anchor the market clock explicitly (the app itself never reads the system clock)."""
+import os
 import time
 
 import pytest
 
-from core import clock
+# The test run must NEVER reach real Telegram or the broker: blank these BEFORE core.config loads .env
+# (python-dotenv does not override variables that are already set, even to an empty string).
+for _k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    os.environ[_k] = ""
+
+from core import clock  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

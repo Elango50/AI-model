@@ -43,3 +43,10 @@ def test_api_returns_503_when_clock_unverified(monkeypatch):
     import asyncio
     resp = asyncio.run(m._clock_unverified(None, clock.ClockUnverified("x")))
     assert resp.status_code == 503
+
+
+def test_test_run_cannot_reach_real_telegram():
+    import os
+    from ops import alerts
+    assert os.environ.get("TELEGRAM_BOT_TOKEN", "") == "" and os.environ.get("TELEGRAM_CHAT_ID", "") == ""
+    assert alerts.send("must_not_send", "should stay local", min_interval=0) is False

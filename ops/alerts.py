@@ -12,6 +12,7 @@ from . import logging_setup
 _last: dict[str, float] = {}
 _lock = threading.Lock()
 MIN_INTERVAL_SEC = 300.0
+_REAL_POST = requests.post
 
 
 def send(kind: str, message: str, *, severity: str = "CRITICAL", min_interval: float = MIN_INTERVAL_SEC) -> bool:
@@ -21,6 +22,8 @@ def send(kind: str, message: str, *, severity: str = "CRITICAL", min_interval: f
     token, chat = os.getenv("TELEGRAM_BOT_TOKEN", ""), os.getenv("TELEGRAM_CHAT_ID", "")
     if not (token and chat):
         return False
+    if os.getenv("PYTEST_CURRENT_TEST") and requests.post is _REAL_POST:
+        return False                   # belt and braces: a test run never sends to the real Telegram bot
     now = time.monotonic()
     with _lock:
         if now - _last.get(kind, -1e9) < min_interval:
