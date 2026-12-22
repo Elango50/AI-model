@@ -476,6 +476,7 @@
       <label class="field">6-digit TOTP (leave blank if KOTAK_TOTP_SECRET is set)
         <input type="password" id="kotakTotp" maxlength="6" placeholder="123456" />
       </label>
+      <div id="kotakState" style="margin:8px 0;display:flex;flex-wrap:wrap;gap:4px"></div>
       <div class="row">
         <button class="btn buy" id="btnKotakConnect">Connect Kotak</button>
         <button class="btn warn" id="btnKotakDisconnect">Disconnect (MOCK)</button>
@@ -595,6 +596,25 @@
       $("kotakInfo").textContent = kc.configured
         ? `Credentials present in .env (env=${kc.environment}, auto_totp=${kc.auto_totp_available ? "yes" : "manual"})`
         : `Missing in .env: ${(kc.missing || []).join(", ")}`;
+
+      // Kotak modal: live connection + arming state, and only the buttons that apply
+      const kd = s.kotak_diag || {}, conn = s.feed_mode === "KOTAK" && !!kd.connected, armed = !!s.live_orders_armed;
+      const age = kd.last_tick_age_s;
+      const st = $("kotakState");
+      st.replaceChildren();
+      const pill = (cls, txt) => { const e = document.createElement("span"); e.className = "chip " + cls; e.textContent = txt; e.style.marginRight = "6px"; st.appendChild(e); };
+      pill(conn ? "bull" : "ro", conn ? "KOTAK: CONNECTED" : "KOTAK: NOT CONNECTED (MOCK feed)");
+      if (conn) pill(age != null && age < 30 ? "bull" : "bear", `${kd.tokens_mapped} tokens · ticks ${age == null ? "none" : age + "s ago"} · ws ${kd.ws_state || "?"}`);
+      pill(armed ? "phase-lock" : "ro", armed ? "LIVE ORDERS: ARMED" : "LIVE ORDERS: DISARMED");
+      $("btnKotakConnect").disabled = conn;
+      $("btnKotakConnect").textContent = conn ? "Connected" : "Connect Kotak";
+      $("kotakTotp").disabled = conn;
+      $("btnKotakDisconnect").disabled = !conn;
+      $("btnArmLive").disabled = armed || !conn;
+      $("btnArmLive").title = !conn ? "Connect Kotak first" : armed ? "Already armed" : "";
+      $("liveArmPhrase").disabled = armed || !conn;
+      $("btnDisarmLive").disabled = !armed;
+      if (kd.last_error && !conn) $("kotakInfo").textContent += ` · last error: ${String(kd.last_error).slice(0, 80)}`;
 
       // Toggle Phase views strictly!
       const inTrade = s.phase === "IN_TRADE" && s.active_position;
@@ -809,7 +829,7 @@
     $("btnArmLive").addEventListener("click", async () => {
       try {
         const r = await api("/api/live/arm", "POST", { confirm_phrase: $("liveArmPhrase").value.trim() });
-        $("kotakMsg").textContent = r.message;
+        $("kotakMsg").textContent = r.message; $("liveArmPhrase").value = "";
       } catch (e) { $("kotakMsg").textContent = `Blocked: ${e.message}`; }
     });
     $("btnDisarmLive").addEventListener("click", async () => {
