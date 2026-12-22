@@ -1,0 +1,42 @@
+# Runbook
+
+## Start / stop
+- `run_cockpit.bat` (binds 127.0.0.1:8000 only). Open http://127.0.0.1:8000 .
+- The page embeds a per-install API token (`data/api_token.txt`, or env `COCKPIT_API_TOKEN`). Every POST/PUT and the WebSocket need it;
+  foreign Host/Origin headers are refused. Never expose the port beyond loopback.
+
+## Daily routine (manual SYNC replaces any scheduler)
+1. After the market close (~16:00 IST) click **SYNC** (Intraday or Swing tab, same button).
+   Steps: `data` (incremental prices + global series) -> `retrain` (optional) -> `suggestions` -> `positions` (paper fills, live order sync,
+   reconciliation) -> `auto` (only if AUTO is legitimately enabled) -> `intraday` (optional backfill + retrain).
+2. Weekly: tick **full data refresh** (re-downloads 10y so dividend/split adjustment stays consistent) and **retrain model**.
+   A retrained challenger replaces the champion only if OOS AUC >= 0.58, false-rate separation >= 10 pts and AUC no worse than champion - 0.01.
+3. Before the next open: review Swing cards, paper-enter or (when allowed) live-enter. Live swing entries are AMO limits; **a DAY stop order
+   expires nightly, so SYNC every trading day while any LIVE swing position is open** (SYNC re-places missing stops; if you skip it the
+   position is unprotected and an alert fires on the next sync).
+
+## Safety states (what each banner means)
+| Signal | Meaning | Action |
+|---|---|---|
+| Model health DEGRADED | live false-breakout ranking no better than chance (>=30 resolved breakouts) | LIVE blocked, AUTO disengages; paper only; retrain / investigate |
+| Model health STALE | price data >5 days old | run SYNC |
+| LIVE FROZEN | reconcile found broker holdings != book | compare with Kotak, fix, SYNC again |
+| Validation UNVALIDATED | no strategy passed the promotion gate | paper trade only; AUTO and LIVE swing are blocked |
+| PANIC: STOP AUTO | both tabs -> MANUAL, pending entries cancelled | open positions stay; exit them explicitly |
+
+## Alerts
+Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` for push alerts (stop failures, unprotected positions, reconcile mismatch, sync failures,
+engine CRITICAL events). Without them events still go to `logs/app.jsonl` (JSON lines, rotated 5 MB x 5).
+`/api/metrics` exposes Prometheus-style gauges.
+
+## First live swing trade checklist (never skipped)
+CNC/AMO order fields and the holdings reconciler are written to Kotak's documented contract but have NOT been exercised against the live
+broker. With a promoted strategy, trade 1 share: entry fill -> stop placed -> cancel -> exit, and confirm each in the Kotak order book.
+
+## Known limitations
+- No swing strategy is promoted yet, so LIVE swing and AUTO are intentionally unavailable.
+- Intraday AUTO is not implemented; intraday entries remain one-click.
+- Intraday ML lacks history (yfinance 5m limit); Kotak historical backfill is the fix.
+- News/sentiment/fundamentals are live-only and unvalidated; they can veto (results within 3 days, severe headlines) but never add conviction.
+- FII/DII flows are not wired in (no reliable programmatic source selected).
+- Legacy `core/engine.py` + `config/settings.yaml` remain because tests/preflight still import them.

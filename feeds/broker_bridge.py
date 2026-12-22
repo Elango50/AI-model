@@ -439,6 +439,37 @@ class KotakNeoV3Bridge:
         r = self.client.cancel_order(order_id=str(order_id))
         return not (isinstance(r, dict) and (r.get("error") or r.get("Error")))
 
+    # ------------------------------------------------------------------ CNC (delivery) orders for the swing book
+    # NOTE: written against the same neo_api_client.place_order contract as the MIS path but NOT yet exercised against the live
+    # broker. Run a 1-share smoke test (entry, SL, cancel, exit) and confirm the CNC/AMO field values before real size.
+    def place_cnc_limit(self, symbol: str, side: str, qty: int, price: float, *, amo: bool = True, tag: str = "SWING") -> dict[str, Any]:
+        self._require_armed()
+        r = self.client.place_order(
+            exchange_segment=self.segment, product="CNC", price=f"{round_tick(price):.2f}", order_type="L",
+            quantity=str(int(qty)), validity="DAY", trading_symbol=kotak_symbol(symbol),
+            transaction_type="B" if side.upper() == "BUY" else "S", amo="YES" if amo else "NO",
+            disclosed_quantity="0", trigger_price="0", tag=tag,
+        )
+        self._raise_if_error(r, f"CNC LIMIT {side} {symbol}")
+        return {"order_id": self._extract_oid(r), "price": round_tick(price), "status": "open"}
+
+    def place_cnc_sl(self, symbol: str, side: str, qty: int, trigger: float, price: float, *, tag: str = "SWING-SL") -> dict[str, Any]:
+        self._require_armed()
+        r = self.client.place_order(
+            exchange_segment=self.segment, product="CNC", price=f"{round_tick(price):.2f}", order_type="SL",
+            quantity=str(int(qty)), validity="DAY", trading_symbol=kotak_symbol(symbol),
+            transaction_type="B" if side.upper() == "BUY" else "S", amo="NO",
+            disclosed_quantity="0", trigger_price=f"{round_tick(trigger):.2f}", tag=tag,
+        )
+        self._raise_if_error(r, f"CNC SL {side} {symbol}")
+        return {"order_id": self._extract_oid(r), "trigger": round_tick(trigger), "status": "open"}
+
+    def holdings(self) -> list[dict[str, Any]]:
+        if not self.client or not self.connected:
+            return []
+        r = self.client.holdings()
+        return (r.get("data") if isinstance(r, dict) else r) or []
+
     @staticmethod
     def _extract_oid(r: Any) -> str:
         d = r.get("data") if isinstance(r, dict) else None

@@ -393,6 +393,14 @@ class CoPilotEngine:
 
     def _log(self, level: str, cat: str, msg: str) -> None:
         self.events.appendleft({"ts": self._time_str(), "level": level, "cat": cat, "msg": msg})
+        try:
+            from ops import alerts, logging_setup
+            lg = logging_setup.get("engine")
+            lg.log({"CRITICAL": 50, "ERR": 40, "WARN": 30}.get(level, 20), msg, extra={"ctx": {"cat": cat}})
+            if level == "CRITICAL" or cat in ("SL_FAIL", "SL_RESIZE", "LIVE_STATE"):
+                alerts.send(f"engine_{cat}", msg, severity=level)
+        except Exception:
+            pass  # logging/alerting must never break order handling
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:

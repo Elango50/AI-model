@@ -3,6 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="api-token" content="__API_TOKEN__" />
+  <script>
+    (function () {
+      const T = document.querySelector('meta[name="api-token"]').content;
+      const f = window.fetch.bind(window);
+      window.fetch = (u, o = {}) => { const h = new Headers(o.headers || {}); h.set("X-API-Token", T); return f(u, { ...o, headers: h }); };
+      const WS = window.WebSocket;
+      window.WebSocket = function (url, p) { return new WS(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(T), p); };
+      window.WebSocket.prototype = WS.prototype;
+    })();
+  </script>
   <title>Nifty 100 Intraday Trading Cockpit</title>
   <style>
     :root {
@@ -15,6 +26,18 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 12px; min-height: 100vh; }
     .hidden { display: none !important; }
+    .tabs { display: flex; gap: 4px; padding: 6px 14px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .tab { padding: 6px 16px; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--panel-2);
+           color: var(--muted); font-weight: 700; font-size: 12px; cursor: pointer; letter-spacing: 0.05em; }
+    .tab.active { color: var(--cyan); background: var(--bg); border-color: var(--cyan); }
+    .banner { padding: 8px 12px; border-radius: 6px; font-weight: 600; margin-bottom: 4px; }
+    .banner.warn { background: rgba(245,158,11,0.12); border: 1px solid var(--amber); color: var(--amber); }
+    .banner.ok { background: rgba(16,185,129,0.1); border: 1px solid var(--green); color: var(--green); }
+    .banner.bad { background: rgba(244,63,94,0.1); border: 1px solid var(--red); color: var(--red); }
+    .swcard { border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; margin: 6px 12px; background: var(--panel-2); }
+    .swcard h4 { font-size: 13px; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .swgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 12px; margin: 6px 0; }
+    .swgrid span { display: block; font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     .pos { color: var(--green); } .neg { color: var(--red); } .amb { color: var(--amber); } .muted { color: var(--muted); }
 
@@ -144,8 +167,22 @@
     </div>
   </header>
 
+  <nav class="tabs">
+    <button class="tab active" id="tabIntraday" data-tab="intraday">INTRADAY</button>
+    <button class="tab" id="tabSwing" data-tab="swing">SWING</button>
+    <span style="flex:1"></span>
+    <span class="row" style="padding-bottom:5px">
+      <span class="muted" id="syncLine"></span>
+      <label class="chip"><input type="checkbox" id="optRetrain"> retrain model</label>
+      <label class="chip"><input type="checkbox" id="optFull"> full data refresh</label>
+      <label class="chip"><input type="checkbox" id="optIntraday"> intraday data</label>
+      <button class="btn active" id="btnSync">⟳ SYNC</button>
+      <button class="btn warn" id="btnFlatten" title="Both tabs to MANUAL, cancel all pending entries">PANIC: STOP AUTO</button>
+    </span>
+  </nav>
+
   <!-- FY ITR-3 Tax & Discipline Ribbon -->
-  <section class="tax-strip">
+  <section class="tax-strip" id="intradayStrip">
     <div class="stat"><span class="lbl">Today Trades</span><span class="val" id="sTrades">0 / 2</span></div>
     <div class="stat"><span class="lbl">Today Net PnL</span><span class="val" id="sTodayPnl">₹0.00</span></div>
     <div class="stat"><span class="lbl">FY Gross PnL</span><span class="val" id="sFyGross">₹0.00</span></div>
@@ -156,7 +193,7 @@
     <div class="stat"><span class="lbl">Slip Drift (Act-Pred)</span><span class="val" id="sSlipDrift">₹0.00</span></div>
   </section>
 
-  <main class="wrap">
+  <main class="wrap" id="intradayTab">
     <!-- COOLDOWN / LOCKED BANNERS -->
     <div class="panel hidden" id="cooldownPanel">
       <div class="state-banner cooldown" id="cooldownText">POST-TRADE COOLDOWN — Phase 1 re-enables in --:--</div>
@@ -275,6 +312,28 @@
           <tbody id="ledgerBody"></tbody>
         </table>
       </div>
+    </section>
+  </main>
+
+  <main class="wrap hidden" id="swingTab">
+    <section class="panel">
+      <div class="panel-head">
+        <span>SWING &middot; NIFTY 100 &middot; CNC 2&ndash;10 sessions</span>
+        <span class="row">
+          <span class="chip" id="swAsOf">--</span>
+          <button class="btn" id="swMode" title="">Mode: MANUAL</button>
+        </span>
+      </div>
+      <div style="padding:8px 12px">
+        <div class="banner warn" id="swValidation">Loading&hellip;</div>
+        <div class="banner" id="swRegime"></div>
+        <div class="muted" id="swInfo" style="margin-bottom:4px"></div>
+      </div>
+      <div id="swCards"></div>
+      <div style="padding:8px 12px"><b>Positions &amp; orders</b> <span class="muted" id="swPosSummary"></span>
+        <div id="swPositions"></div></div>
+      <div style="padding:8px 12px"><b>Avoided / vetoed</b><div id="swAvoid" class="muted"></div></div>
+      <div class="muted" style="padding:6px 12px 12px" id="swFoot"></div>
     </section>
   </main>
 
@@ -715,6 +774,143 @@
       ws.onclose = () => { $("connDot").classList.add("off"); setTimeout(connectWS, 1500); };
     }
     connectWS();
+  </script>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+    function kv(label, value) { const d = el("div"); d.appendChild(el("span", "", label)); d.appendChild(el("b", "mono", String(value))); return d; }
+    async function call(path, method, body) {
+      const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+      return j;
+    }
+    let timer = null;
+    function showTab(name) {
+      const sw = name === "swing";
+      $("swingTab").classList.toggle("hidden", !sw);
+      $("intradayTab").classList.toggle("hidden", sw);
+      $("intradayStrip").classList.toggle("hidden", sw);
+      $("tabSwing").classList.toggle("active", sw);
+      $("tabIntraday").classList.toggle("active", !sw);
+      if (sw) loadSwing();
+    }
+    document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+    function btn(label, cls, fn) { const b = el("button", "btn " + cls, label); b.addEventListener("click", async () => { try { const r = await fn(); alert(r.message || "done"); } catch (e) { alert(e.message); } loadSwing(); }); return b; }
+
+    function card(c) {
+      const p = c.plan, box = el("div", "swcard");
+      const h = el("h4");
+      h.appendChild(el("span", "", c.symbol));
+      h.appendChild(el("span", "chip " + (c.decision === "TAKE_AT_OPEN" ? "bull" : "ro"), c.decision));
+      h.appendChild(el("span", "chip", c.state));
+      h.appendChild(el("span", "muted", c.sector + " · momentum " + c.momentum_score));
+      if (c.decision === "TAKE_AT_OPEN") {
+        h.appendChild(btn("Paper enter", "buy", () => call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "PAPER" })));
+        h.appendChild(btn("Live enter", "sell", () => { if (!confirm("Queue a LIVE CNC order for " + c.symbol + "?")) throw new Error("cancelled"); return call("/api/swing/enter", "POST", { symbol: c.symbol, mode: "LIVE" }); }));
+      }
+      box.appendChild(h);
+      const g = el("div", "swgrid");
+      [["Close", c.close], ["Breakout level", c.breakout_level], ["Entry limit ≤", p.entry_limit], ["Stop", p.stop_loss],
+       ["Target (2R)", p.target], ["Qty", p.qty], ["Risk ₹", p.risk_inr], ["Net R:R", p.net_rr_after_cost],
+       ["P(false BO)", c.p_false_breakout ?? "n/a"], ["RSI", c.rsi14], ["60d vs NIFTY %", c.rs60_pct], ["From 52w high %", c.from_52w_high_pct]]
+        .forEach(([l, v]) => g.appendChild(kv(l, v)));
+      box.appendChild(g);
+      box.appendChild(el("div", "muted", "Plan: " + p.type + ". " + p.exit_rule + "."));
+      (c.notes || []).forEach((n) => box.appendChild(el("div", "amb", "• " + n)));
+      const cx = c.context;
+      if (cx && typeof cx === "object") {
+        const bits = [];
+        if (cx.next_earnings) bits.push("results " + cx.next_earnings);
+        if (cx.rev_growth_yoy_pct != null) bits.push("revenue YoY " + cx.rev_growth_yoy_pct + "%");
+        if (cx.profit_growth_yoy_pct != null) bits.push("profit YoY " + cx.profit_growth_yoy_pct + "%");
+        if (cx.sentiment_shadow != null) bits.push("headline score " + cx.sentiment_shadow + " (shadow)");
+        if (bits.length) box.appendChild(el("div", "muted", "Context (unvalidated): " + bits.join(" · ")));
+        (cx.headlines || []).slice(0, 2).forEach((x) => box.appendChild(el("div", "muted", "“" + x.title + "” (" + x.age_days + "d)")));
+      }
+      return box;
+    }
+
+    function positionsTable(rows, title) {
+      const t = el("table"); const hd = el("tr");
+      ["#", "Symbol", "Mode", "Status", "Qty", "Entry", "Stop", "Target", "Mark", "Unrealised/Net ₹", "Note", ""].forEach((x) => hd.appendChild(el("th", "", x)));
+      t.appendChild(hd);
+      rows.forEach((r) => {
+        const tr = el("tr");
+        const pnl = r.unrealized ?? r.net_pnl ?? "";
+        [r.id, r.symbol, r.mode, r.status + (r.exit_due ? " (" + r.exit_due + ")" : ""), r.qty, r.entry_px ?? ("≤" + r.entry_limit), r.stop, r.target, r.mark ?? "", pnl, r.exit_reason || r.note || ""]
+          .forEach((x) => tr.appendChild(el("td", "mono", String(x))));
+        const td = el("td");
+        if (["OPEN", "EXIT_DUE", "PENDING"].includes(r.status)) td.appendChild(btn(r.status === "PENDING" ? "Cancel" : "Exit", "warn", () => call("/api/swing/exit", "POST", { id: r.id })));
+        tr.appendChild(td); t.appendChild(tr);
+      });
+      return t;
+    }
+
+    async function loadSwing() {
+      let d, pos;
+      try { d = await (await fetch("/api/swing/suggestions")).json(); pos = await (await fetch("/api/swing/positions")).json(); }
+      catch (e) { $("swValidation").textContent = "API error: " + e; return; }
+      renderSync(d.sync || {});
+      if (!d.available) { $("swValidation").textContent = "No suggestions yet. Click SYNC (enable 'retrain model' the first time)."; return; }
+      $("swAsOf").textContent = "data as of " + d.data_asof;
+      const v = d.validation || {};
+      const vb = $("swValidation"); vb.className = "banner " + (v.status === "PROMOTED" ? "ok" : "warn");
+      vb.textContent = "Validation: " + v.status + (v.note ? " — " + v.note : "") + " · Model health: " + (d.health?.status || "?") + " (" + (d.health?.detail || "") + ") · Feature drift: " + (d.drift?.status || "?") + " · Live orders: " + d.live_gate;
+      const r = d.regime || {};
+      const rb = $("swRegime"); rb.className = "banner " + (r.size_multiplier === 1 ? "ok" : r.size_multiplier === 0 ? "bad" : "warn");
+      rb.textContent = "Market direction: " + r.stance + " · VIX " + r.vix + " · NIFTY 20d " + r.nifty_ret20_pct + "% · S&P gate " + (r.spx_ok ? "ok" : "RISK-OFF");
+      const m = d.model || {};
+      $("swInfo").textContent = "Eligible uptrend+liquid: " + d.eligible_uptrend_liquid + " · false-breakout model " + m.version + " OOS AUC " + m.oos_auc + " (cutoff " + m.false_breakout_cutoff + ") · 30d false-breakout rate " + m.recent_false_rate_30d + " · risk/trade " + d.risk_per_trade_pct + "% of ₹" + d.capital;
+      const mb = $("swMode"); mb.textContent = "Mode: " + d.mode; mb.title = (d.auto_blockers || []).join("; ") || "AUTO available";
+      mb.classList.toggle("warn", d.mode === "AUTO");
+      const box = $("swCards"); box.replaceChildren();
+      if (!d.suggestions.length) box.appendChild(el("div", "muted", "No actionable setups. Standing aside is a valid position."));
+      d.suggestions.forEach((c) => box.appendChild(card(c)));
+      const av = $("swAvoid"); av.replaceChildren();
+      d.avoid.forEach((c) => av.appendChild(el("div", "", c.symbol + " (" + c.state + "): " + c.avoid_reasons.join("; "))));
+      const s = pos.summary || {};
+      $("swPosSummary").textContent = " active " + s.active + " · closed " + s.closed + " · net ₹" + s.net_pnl + " · win% " + (s.win_rate_pct ?? "n/a") + (pos.live_frozen ? " · LIVE FROZEN (reconcile mismatch)" : "");
+      const pc = $("swPositions"); pc.replaceChildren();
+      const all = [...(pos.pending || []), ...(pos.open || []), ...(pos.history || [])];
+      pc.appendChild(all.length ? positionsTable(all) : el("div", "muted", "No swing positions yet. Paper-trade cards to build live evidence."));
+      $("swFoot").textContent = d.disclaimer;
+    }
+
+    function renderSync(s) {
+      const line = $("syncLine");
+      $("btnSync").disabled = !!s.running;
+      if (s.running) {
+        const cur = (s.steps || []).find((x) => x.status === "running");
+        line.textContent = "syncing: " + (cur ? cur.name : "…");
+        if (!timer) timer = setInterval(loadSwing, 3000);
+      } else {
+        if (timer) { clearInterval(timer); timer = null; }
+        const fails = (s.steps || []).filter((x) => x.status === "failed");
+        line.textContent = s.finished ? ("last sync " + s.finished.replace("T", " ") + (fails.length ? " — FAILED: " + fails.map((x) => x.name + " (" + x.detail + ")").join("; ") : " ok")) : "";
+        line.className = fails.length ? "neg" : "muted";
+      }
+    }
+
+    $("btnSync").addEventListener("click", async () => {
+      try { await call("/api/sync/start", "POST", { retrain: $("optRetrain").checked, full_refresh: $("optFull").checked, intraday: $("optIntraday").checked }); }
+      catch (e) { alert(e.message); }
+      loadSwing();
+    });
+    $("btnFlatten").addEventListener("click", async () => {
+      if (!confirm("Switch both tabs to MANUAL and cancel all pending entries? Open positions stay open.")) return;
+      try { alert(JSON.stringify(await call("/api/flatten_all", "POST"))); } catch (e) { alert(e.message); }
+      loadSwing();
+    });
+    $("swMode").addEventListener("click", async () => {
+      const cur = $("swMode").textContent.includes("AUTO") ? "AUTO" : "MANUAL";
+      try { await call("/api/mode/swing", "POST", { mode: cur === "AUTO" ? "MANUAL" : "AUTO" }); } catch (e) { alert(e.message); }
+      loadSwing();
+    });
+    fetch("/api/sync/status").then((r) => r.json()).then(renderSync).catch(() => {});
+  })();
   </script>
 </body>
 </html>

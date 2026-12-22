@@ -1,0 +1,230 @@
+"""Daily swing suggestions for the NIFTY-100 universe (CNC, 2-10 sessions).
+
+Pipeline: market direction gate -> momentum screen -> breakout detection -> pre-trade false-breakout model ->
+company-context veto -> pre-committed entry/stop/target -> cost-aware sizing. Output is a ranked card list for the
+Swing tab. Cards carry validation status; nothing is cleared for AUTO unless a swing strategy is PROMOTED.
+
+    python -m signals.swing_suggest [--refresh] [--capital 100000] [--no-context]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from datetime import datetime
+from pathlib import Path
+
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+import pytz
+import yaml
+
+from core.config import load_universe
+from research.costs import CostModel
+from research.data import BENCH_NAME, EXTRAS, load_daily, refresh_recent
+from research.false_breakout import FEATURES, build_events, event_features
+from research.strategies import market_context, prepare
+from ops import outcomes
+from ops.model_registry import current_champion
+from ops.store import Store
+from .context import fetch_context, veto_reasons
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT_JSON = ROOT / "data" / "suggestions" / "swing_latest.json"
+OUT_MD = ROOT / "reports" / "swing_suggestions.md"
+IST = pytz.timezone("Asia/Kolkata")
+RISK_PCT, MAX_POS_PCT, STOP_BUF_ATR, MAX_RISK_ATR, CHASE_ATR, RR, HOLD = 0.5, 15.0, 0.5, 2.5, 0.2, 2.0, 10
+
+
+def _capital() -> float:
+    try:
+        cfg = yaml.safe_load((ROOT / "config" / "trading_config.yaml").read_text(encoding="utf-8"))
+        return float(cfg["capital"]["total_capital"])
+    except Exception:
+        return 100_000.0
+
+
+def _validation_status() -> dict:
+    try:
+        reg = json.loads((ROOT / "models" / "strategy_registry.json").read_text(encoding="utf-8"))
+        promoted = [n for n, r in reg["strategies"].items() if r["verdict"] == "PROMOTED"]
+    except Exception:
+        promoted = []
+    if promoted:
+        return {"status": "PROMOTED", "strategies": promoted}
+    return {"status": "UNVALIDATED", "note": "No swing strategy has passed the out-of-sample promotion gate. "
+            "Cards are research ideas: paper-trade or use minimum size."}
+
+
+def _drop_partial_bar(data: dict[str, pd.DataFrame]) -> str | None:
+    now = datetime.now(IST)
+    last = max(d.index[-1] for d in data.values())
+    if last.date() >= now.date() and (now.hour, now.minute) < (15, 45):
+        for k, d in data.items():
+            if d.index[-1] == last:
+                data[k] = d.iloc[:-1]
+        return f"dropped incomplete bar {last.date()}"
+    return None
+
+
+def _round_tick(x: float) -> float:
+    return round(round(x / 0.05) * 0.05, 2)
+
+
+def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, store: Store | None = None) -> dict:
+    store = store or Store()
+    uni = load_universe()
+    sectors = {u.symbol: u.sector for u in uni}
+    symbols = [u.symbol for u in uni]
+    if refresh:
+        print("incremental refresh:", refresh_recent(symbols))
+    data = load_daily(symbols)
+    note = _drop_partial_bar(data)
+    bench = data[BENCH_NAME]["close"]
+    ctx = market_context(data)
+    asof = bench.index[-1]
+    skip = {BENCH_NAME, *EXTRAS}
+    feats = {s: prepare(d, bench, ctx) for s, d in data.items() if s not in skip and len(d) > 300 and d.index[-1] == asof}
+    r = ctx.loc[asof]
+    regime = {k: bool(r[k]) for k in ("nifty_up", "nifty_strong", "spx_ok", "vix_ok", "mkt_full")}
+    regime.update(vix=round(float(r["vix_level"]), 1), nifty_ret20_pct=round(float(r["nifty_ret20"]) * 100, 1))
+    size_mult = 1.0 if regime["mkt_full"] else (0.5 if regime["nifty_up"] else 0.0)
+    regime["size_multiplier"] = size_mult
+    regime["stance"] = ("FULL: with the market" if size_mult == 1.0 else
+                        "HALF SIZE: NIFTY up but global/VIX cue not confirming" if size_mult == 0.5 else
+                        "STAND ASIDE: NIFTY not in uptrend, no new longs")
+
+    breadth = float(np.mean([float(f["close"].iloc[-1] > f["sma50"].iloc[-1]) for f in feats.values()]))
+    ev, _ = build_events()
+    done = ev[(ev["resolve_date"] <= asof) & (ev["resolve_date"] >= asof - pd.Timedelta(days=30))]
+    recent_false = float(done["false_bo"].mean()) if len(done) >= 20 else float(ev["false_bo"].mean())
+    champ = current_champion()
+    if champ is None:
+        raise RuntimeError("no false-breakout model available: run Sync with 'retrain' enabled")
+    booster = lgb.Booster(model_file=champ["model_path"])
+    rep = champ["report"]
+    cutoff = rep.get("live_cutoff") or 0.35
+    resolved = outcomes.resolve(store, data)
+
+    rows = []
+    for s, f in feats.items():
+        x = f.iloc[-1]
+        if not (x["close"] > x["sma50"] > x["sma200"]) or not bool(x["liquid"]) or not np.isfinite(x["atr14"]):
+            continue
+        c = f["close"]
+        rows.append({"sym": s, "r20": c.pct_change(20).iloc[-1], "r60": x["ret60"], "r120": c.pct_change(120).iloc[-1],
+                     "rs60": x["rs60"], "d52": c.iloc[-1] / c.rolling(252).max().iloc[-1] - 1})
+    if not rows:
+        return {"error": "no eligible stocks"}
+    t = pd.DataFrame(rows).dropna()
+    for k in ("r20", "r60", "r120", "rs60"):
+        t[k + "_p"] = t[k].rank(pct=True)
+    t["score"] = (0.2 * t.r20_p + 0.3 * t.r60_p + 0.2 * t.r120_p + 0.3 * t.rs60_p) * 100
+    t = t.sort_values("score", ascending=False)
+    cand = t.head(top_n)
+
+    cctx = fetch_context(cand["sym"].tolist()) if with_context else {}
+    cards, watch = [], []
+    for _, row in cand.iterrows():
+        s = row["sym"]
+        f = feats[s]
+        x = f.iloc[-1]
+        atr, close, lvl = float(x["atr14"]), float(x["close"]), float(x["hh20"])
+        triggered = close > lvl + 0.1 * atr
+        dist_pct = (lvl / close - 1) * 100
+        near = (not triggered) and dist_pct <= 2.0
+        if not (triggered or near):
+            continue
+        reasons_avoid, notes = [], []
+        if size_mult == 0.0:
+            reasons_avoid.append("market not in uptrend")
+        ex = event_features(f, np.array([len(f) - 1]))
+        ex["breadth50"], ex["recent_false_rate"] = breadth, recent_false
+        p_false = float(booster.predict(ex[FEATURES].astype(float))[0]) if triggered else None
+        if triggered and p_false > cutoff:
+            reasons_avoid.append(f"likely false breakout (P(false)={p_false:.2f} > {cutoff:.2f})")
+        if x["rsi14"] > 75 or close > x["sma50"] * 1.25:
+            reasons_avoid.append("overextended (RSI>75 or >25% above SMA50)")
+        cx = cctx.get(s, {})
+        reasons_avoid += veto_reasons(cx)
+        vol_ratio = float(x["vol_ratio"]) if np.isfinite(x["vol_ratio"]) else float("nan")
+        if triggered and not (vol_ratio >= 1.5):
+            notes.append(f"volume {vol_ratio:.1f}x avg (<1.5x): weak confirmation")
+        if triggered and x["close_loc"] < 0.7:
+            notes.append("closed in lower part of bar: weak close")
+        trigger = lvl + 0.25 * atr
+        entry = _round_tick((close if triggered else trigger) + CHASE_ATR * atr)   # max-chase limit
+        stop = _round_tick(lvl - STOP_BUF_ATR * atr)
+        risk = entry - stop
+        if risk <= 0 or risk > MAX_RISK_ATR * atr:
+            reasons_avoid.append(f"too far above structure (risk {risk/atr:.1f} ATR > {MAX_RISK_ATR})")
+        target = _round_tick(entry + RR * risk)
+        risk_budget = capital * RISK_PCT / 100 * size_mult
+        qty = int(min(math.floor(risk_budget / risk) if risk > 0 else 0, math.floor(capital * MAX_POS_PCT / 100 / entry)))
+        if qty < 1 and size_mult > 0:
+            reasons_avoid.append("1 share exceeds risk budget at this capital")
+        cm = CostModel.cnc(notional=max(qty, 1) * entry)
+        cost_inr = cm.total_fraction() * max(qty, 1) * entry
+        net_rr = ((target - entry) * qty - cost_inr) / ((risk * qty) + cost_inr) if qty else 0.0
+        if qty and net_rr < 1.4:
+            notes.append(f"cost-marginal: net R:R {net_rr:.2f} after ~INR {cost_inr:.0f} costs (small risk budget; consider more capital per trade)")
+        decision = "AVOID" if reasons_avoid else ("TAKE_AT_OPEN" if triggered else "WATCH_TRIGGER")
+        card = {
+            "symbol": s, "sector": sectors.get(s, "OTHER"), "decision": decision, "state": "BREAKOUT_TRIGGERED" if triggered else "NEAR_BREAKOUT",
+            "momentum_score": round(float(row["score"]), 1), "close": round(close, 2), "breakout_level": round(lvl, 2),
+            "pct_to_level": round(dist_pct, 2), "ret60_pct": round(float(row["r60"]) * 100, 1), "rs60_pct": round(float(row["rs60"]) * 100, 1),
+            "from_52w_high_pct": round(float(row["d52"]) * 100, 1), "rsi14": round(float(x["rsi14"]), 1),
+            "volume_ratio": None if not np.isfinite(vol_ratio) else round(vol_ratio, 2),
+            "p_false_breakout": None if p_false is None else round(p_false, 3),
+            "plan": {"type": "limit at next open (max chase %.1f ATR)" % CHASE_ATR if triggered else
+                     f"only if it CLOSES above {trigger:.2f} with volume >=1.5x and close in top 30% of bar; then limit next open",
+                     "entry_limit": entry, "stop_loss": stop, "target": target, "time_stop_sessions": HOLD,
+                     "qty": qty, "risk_inr": round(qty * risk, 0), "capital_used_inr": round(qty * entry, 0),
+                     "est_cost_inr": round(cost_inr, 0), "net_rr_after_cost": round(net_rr, 2),
+                     "exit_rule": "stop and target are fixed at entry; send the protective stop to the broker with the entry"},
+            "avoid_reasons": reasons_avoid, "notes": notes,
+            "context": {k: cx for k, cx in cx.items() if k in ("next_earnings", "earnings_in_days", "sentiment_shadow", "rev_growth_yoy_pct", "profit_growth_yoy_pct", "headlines")} if cx else "not fetched",
+        }
+        (cards if decision != "AVOID" else watch).append(card)
+    cards.sort(key=lambda c: (c["decision"] != "TAKE_AT_OPEN", -c["momentum_score"]))
+    out = {"generated_at": datetime.now(IST).isoformat(timespec="seconds"), "data_asof": str(asof.date()), "data_note": note,
+           "universe": "NIFTY 100 only", "capital": capital, "risk_per_trade_pct": RISK_PCT, "regime": regime,
+           "validation": _validation_status(), "model": {"false_breakout_cutoff": cutoff, "recent_false_rate_30d": round(recent_false, 3),
+                                                          "breadth50": round(breadth, 3), "oos_auc": round(rep.get("mean_oos_auc", 0), 3)},
+           "suggestions": cards, "avoid": watch,
+           "eligible_uptrend_liquid": int(len(t)), "disclaimer": "Research output, not investment advice. Context layers (news, results, fundamentals) are live-only and unvalidated."}
+    out["model"]["version"] = champ["version"]
+    out["health"] = outcomes.model_health(store, cutoff, data_asof=str(asof.date()))
+    store.put("model_health", out["health"])
+    out["drift"] = outcomes.feature_drift(ev, FEATURES[:-2], asof)
+    out["outcomes_resolved_now"] = resolved
+    out["logged"] = outcomes.log_suggestions(store, out, champ["version"])
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json.dumps(out, indent=2, default=float), encoding="utf-8")
+    OUT_MD.write_text(render_md(out), encoding="utf-8")
+    return out
+
+
+def render_md(o: dict) -> str:
+    L = [f"# Swing suggestions (NIFTY 100) - data as of {o['data_asof']}", "",
+         f"**Stance:** {o['regime']['stance']} (VIX {o['regime']['vix']}, NIFTY 20d {o['regime']['nifty_ret20_pct']}%, "
+         f"S&P gate {'ok' if o['regime']['spx_ok'] else 'RISK-OFF'}).", f"**Model health:** {o['health']['status']} ({o['health'].get('detail','')}); drift {o['drift']['status']}.", f"**Validation:** {o['validation']['status']}. {o['validation'].get('note','')}", "",
+         "| Decision | Stock | State | Close | Level | Entry<= | Stop | Target | Qty | Risk INR | Net R:R | P(false) | Notes |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for c in o["suggestions"]:
+        p = c["plan"]
+        L.append(f"| {c['decision']} | {c['symbol']} | {c['state']} | {c['close']} | {c['breakout_level']} | {p['entry_limit']} | {p['stop_loss']} | "
+                 f"{p['target']} | {p['qty']} | {p['risk_inr']:.0f} | {p['net_rr_after_cost']} | {c['p_false_breakout']} | {'; '.join(c['notes'])} |")
+    L += ["", "## Avoided"] + [f"- **{c['symbol']}** ({c['state']}): " + "; ".join(c["avoid_reasons"]) for c in o["avoid"]]
+    L += ["", f"_{o['disclaimer']}_"]
+    return "\n".join(L)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--capital", type=float, default=None)
+    ap.add_argument("--no-context", action="store_true")
+    a = ap.parse_args()
+    res = build(a.capital or _capital(), a.refresh, not a.no_context)
+    print(OUT_MD.read_text(encoding="utf-8"))

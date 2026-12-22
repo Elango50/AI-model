@@ -4,6 +4,12 @@ Local research and execution prototype built with **FastAPI**, **DuckDB**, **Num
 
 The active stock universe is the 100 constituents in [`config/nifty100.yaml`](config/nifty100.yaml), based on the official Nifty Indices CSV reviewed on 2026-12-20. Refresh this snapshot after index rebalances. The NIFTY 50 index remains the market-regime benchmark. MOCK `base_price` values are simulator seeds, not live quotes. Models now record their training universe; artifacts from another or unrecorded universe are not loaded by the active cockpit. Backfill current constituents and retrain before interpreting scores.
 
+## What's new: research, Swing tab, Sync
+- **Intraday / Swing tabs** in the cockpit; **SYNC** button runs data refresh -> retrain -> suggestions -> position sync (see `docs/RUNBOOK.md`).
+- **Design and evidence:** `docs/ARCHITECTURE.md`. Research harness: `python -m research.tournament`, `python -m research.false_breakout`.
+- **Swing** is suggestion + paper/live-CNC book. No swing strategy has passed the out-of-sample gate, so LIVE swing and AUTO are blocked by design.
+- API writes require the per-install token (`app/security.py`).
+
 ## Quick Start
 
 ```powershell

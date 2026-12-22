@@ -8,19 +8,36 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app import security
 from core.screener_engine import CoPilotEngine
+from execution import modes
+from execution.swing_book import SwingBook
+from ops import logging_setup
+from ops.pipeline import build_steps, current_card_map, make_gate
+from ops.store import Store
+from ops.sync import SyncManager
+from signals import swing_suggest
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 engine = CoPilotEngine(feed_mode="MOCK")
+logging_setup.setup()
+store = Store()
+book = SwingBook(store)
+_broker = lambda: getattr(engine, "kotak", None)  # noqa: E731
+sync_mgr = SyncManager(store, build_steps(
+    store, book, _broker,
+    {"intraday_backfill": lambda: engine.run_market_backfill(), "triple_barrier_train": lambda: engine.run_triple_barrier_train()},
+))
 
 
 @asynccontextmanager
@@ -33,6 +50,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Nifty 100 Intraday Trading Cockpit", version="3.0.0", lifespan=lifespan)
+API_TOKEN = security.install(app)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -82,10 +100,8 @@ class CapitalReq(BaseModel):
 
 @app.get("/")
 async def root():
-    return FileResponse(
-        str(STATIC_DIR / "index.html"),
-        headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
-    )
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8").replace("__API_TOKEN__", API_TOKEN)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @app.get("/favicon.ico")
@@ -287,8 +303,152 @@ async def export_ledger_csv():
     )
 
 
+# ------------------------------------------------------------------ Sync / Swing / Modes / Metrics
+class SyncReq(BaseModel):
+    retrain: bool = False
+    full_refresh: bool = False
+    skip_context: bool = False
+    intraday: bool = False
+
+
+class SwingEnterReq(BaseModel):
+    symbol: str
+    mode: str = "PAPER"
+
+
+class SwingExitReq(BaseModel):
+    id: int
+
+
+class ModeReq(BaseModel):
+    mode: str
+
+
+def _promoted() -> bool:
+    return swing_suggest._validation_status()["status"] == "PROMOTED"
+
+
+def _health() -> str:
+    return (store.get("model_health") or {}).get("status", "unknown")
+
+
+@app.post("/api/sync/start")
+async def sync_start(req: SyncReq) -> dict[str, Any]:
+    ok, msg = sync_mgr.start(req.model_dump())
+    if not ok:
+        raise HTTPException(status_code=409, detail=msg)
+    return {"ok": True, "message": msg}
+
+
+@app.get("/api/sync/status")
+async def sync_status() -> dict[str, Any]:
+    return sync_mgr.status()
+
+
+@app.get("/api/swing/suggestions")
+async def swing_suggestions() -> dict[str, Any]:
+    if not swing_suggest.OUT_JSON.exists():
+        return {"available": False, "sync": sync_mgr.status()}
+    data = json.loads(swing_suggest.OUT_JSON.read_text(encoding="utf-8"))
+    blockers = modes.auto_blockers("swing", promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")
+    return {"available": True, "mode": modes.get_mode(store, "swing"), "auto_blockers": blockers, "sync": sync_mgr.status(),
+            "live_gate": make_gate(store, _broker)("LIVE")[1] or "open", **data}
+
+
+@app.get("/api/swing/positions")
+async def swing_positions() -> dict[str, Any]:
+    from research.data import load_daily
+    from core.config import load_universe
+    d = load_daily([u.symbol for u in load_universe()])
+    return {"summary": book.summary(), "open": book.mark_to_market(d), "history": book.positions(("CLOSED", "CANCELLED"))[:30],
+            "pending": book.positions(("PENDING",)), "reconcile": store.get("reconcile"), "live_frozen": store.get("live_frozen", False)}
+
+
+@app.post("/api/swing/enter")
+async def swing_enter(req: SwingEnterReq) -> dict[str, Any]:
+    cards, asof = current_card_map()
+    card = cards.get(req.symbol.upper())
+    if card is None:
+        raise HTTPException(status_code=404, detail=f"{req.symbol} is not a current actionable card")
+    ok, msg, pid = await asyncio.to_thread(book.enter, card, asof, req.mode, make_gate(store, _broker), _broker())
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"ok": True, "message": msg, "id": pid}
+
+
+@app.post("/api/swing/exit")
+async def swing_exit(req: SwingExitReq) -> dict[str, Any]:
+    rows = store.query("SELECT * FROM swing_positions WHERE id=?", [req.id])
+    if not rows:
+        raise HTTPException(status_code=404, detail="unknown position")
+    from datetime import date
+    from research.data import load_daily
+    df = load_daily([rows[0]["symbol"]]).get(rows[0]["symbol"])
+    last = float(df["close"].iloc[-1]) if df is not None else rows[0]["entry_px"] or rows[0]["entry_limit"]
+    if rows[0]["mode"] == "PAPER":
+        ok, msg = book.paper_exit(req.id, last, date.today().isoformat())
+    else:
+        b = _broker()
+        if b is None or not getattr(b, "live_orders_armed", False):
+            raise HTTPException(status_code=400, detail="Kotak not connected/armed")
+        ok, msg = await asyncio.to_thread(book.live_exit, req.id, b, last)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"ok": True, "message": msg}
+
+
+@app.get("/api/mode")
+async def get_modes() -> dict[str, Any]:
+    return {t: {"mode": modes.get_mode(store, t),
+                "auto_blockers": modes.auto_blockers(t, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")} for t in modes.TABS}
+
+
+@app.post("/api/mode/{tab}")
+async def set_mode(tab: str, req: ModeReq) -> dict[str, Any]:
+    ok, msg = modes.set_mode(store, tab, req.mode, promoted=_promoted(), health=_health(), data_fresh=_health() != "STALE")
+    if not ok:
+        raise HTTPException(status_code=409, detail=msg)
+    return {"ok": True, "message": msg}
+
+
+@app.post("/api/flatten_all")
+async def flatten_all() -> dict[str, Any]:
+    """Panic button: both tabs to MANUAL, cancel all PENDING paper/live entries. Open positions are NOT auto-sold (use Exit)."""
+    for t in modes.TABS:
+        store.put(f"mode:{t}", "MANUAL")
+    pend = book.positions(("PENDING",))
+    b = _broker()
+    for p in pend:
+        if p["mode"] == "LIVE" and b is not None and p.get("broker_entry_id"):
+            try:
+                b.cancel_order(p["broker_entry_id"])
+            except Exception:
+                pass
+        store.execute("UPDATE swing_positions SET status='CANCELLED', exit_reason='PANIC', note='flatten_all' WHERE id=?", [p["id"]])
+    return {"ok": True, "modes": "MANUAL", "pending_cancelled": len(pend), "open_positions_remaining": len(book.positions(("OPEN", "EXIT_DUE", "EXITING")))}
+
+
+@app.get("/api/metrics")
+async def metrics() -> PlainTextResponse:
+    h = store.get("model_health") or {}
+    sm = sync_mgr.status()
+    lines = [
+        f"cockpit_live_orders_armed {int(engine.live_orders_armed)}",
+        f"cockpit_swing_active_positions {book.summary()['active']}",
+        f"cockpit_swing_closed_net_pnl {book.summary()['net_pnl']}",
+        f"cockpit_model_health_ok {int(h.get('status') == 'OK')}",
+        f"cockpit_live_frozen {int(bool(store.get('live_frozen', False)))}",
+        f"cockpit_sync_running {int(bool(sm.get('running')))}",
+        f"cockpit_sync_last_ok {int(bool(sm.get('ok')))}",
+    ]
+    return PlainTextResponse("\n".join(lines) + "\n")
+
+
 @app.websocket("/ws/cockpit")
 async def ws_cockpit(ws: WebSocket) -> None:
+    if not security.ws_authorized(ws, API_TOKEN):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     try:
         while True:
