@@ -12,11 +12,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from core import clock
 from feeds.scrip_master import MARKET_DB_PATH, market_db_conn
 from research.data import BENCH_NAME, load_daily
-from signals import swing_suggest
+from signals import corp_actions, swing_suggest
 
 router = APIRouter()
 _engine: Any = None
@@ -91,7 +92,7 @@ def split_factor(prev_close: float | None, next_open: float | None) -> float:
     return 1.0
 
 
-def adjust_splits(df: pd.DataFrame) -> pd.DataFrame:
+def adjust_splits(df: pd.DataFrame, known: dict[str, float] | None = None) -> pd.DataFrame:
     """Back-adjust earlier sessions for any detected split so the series is continuous."""
     if df.empty or df["trade_date"].nunique() < 2:
         return df
@@ -100,7 +101,11 @@ def adjust_splits(df: pd.DataFrame) -> pd.DataFrame:
     factor, adj = 1.0, {}
     for i in range(len(days) - 1, 0, -1):
         prev, cur = d[d["trade_date"] == days[i - 1]], d[d["trade_date"] == days[i]]
-        f = split_factor(float(prev["close"].iloc[-1]), float(cur["open"].iloc[0]))
+        day_key = str(pd.Timestamp(days[i]).date())
+        if known and day_key in known:               # authoritative ratio (corporate-action feed) beats price detection
+            f = float(known[day_key])
+        else:
+            f = split_factor(float(prev["close"].iloc[-1]), float(cur["open"].iloc[0]))
         factor *= f
         if factor != 1.0:
             adj[days[i - 1]] = factor
@@ -120,7 +125,7 @@ def _intraday_frame(sym: str, days: int) -> pd.DataFrame:
         return hist
     hist["ts"] = pd.to_datetime(hist["ts"])
     hist = hist.sort_values("ts").drop_duplicates("ts", keep="last").reset_index(drop=True)
-    return adjust_splits(hist)
+    return adjust_splits(hist, corp_actions.split_map(sym))
 
 
 def _aggregate(df: pd.DataFrame, minutes: int) -> pd.DataFrame:
@@ -230,7 +235,8 @@ async def watchlist() -> dict[str, Any]:
             last = g.iloc[-1]
             prev = g.iloc[-2]["c"] if len(g) > 1 else None
             if prev is not None:
-                prev = float(prev) / split_factor(float(prev), float(last["o"]))      # un-adjusted history: remove a split step
+                known = corp_actions.split_map(s).get(str(last["trade_date"]))
+                prev = float(prev) / (known or split_factor(float(prev), float(last["o"])))   # un-adjusted history: remove a split step
             rows[s].update(ltp=float(last["c"]), volume=float(last["v"]), prev_close=float(prev) if prev is not None else None)
     live = _live()
     if live:
@@ -253,7 +259,24 @@ async def watchlist() -> dict[str, Any]:
         r["idea"] = {"side": c["side"], "conf": c.get("tb_confidence")} if c else None
         w = sw.get(s)
         r["swing"] = w.get("decision") if w else None
+        ca = corp_actions.status(s)
+        r["ca"] = "BLOCK" if ca["block"] else ("CAUTION" if ca["caution"] else None)
     return {"live": live, "session": session, "market_clock": clock.stamp(), "rows": list(rows.values())}
+
+
+def _corp_view(sym: str) -> dict[str, Any]:
+    rec = corp_actions.load().get(sym, {})
+    st = corp_actions.status(sym)
+    return {"block": st["block"], "caution": st["caution"], "reasons": st["reasons"], "notes": st["notes"], "events": st["events"],
+            "flags": st["flags"], "news": (rec.get("news") or [])[:8], "fetched": rec.get("fetched")}
+
+
+@router.get("/api/corp/{symbol}")
+async def corp(symbol: str, refresh: bool = False) -> dict[str, Any]:
+    sym = _valid(symbol)
+    if refresh and sym != BENCH_NAME:
+        await run_in_threadpool(corp_actions.update_symbol, sym)
+    return {"symbol": sym, **_corp_view(sym), "market_clock": clock.stamp()}
 
 
 @router.get("/api/quote/{symbol}")
@@ -288,6 +311,7 @@ async def quote(symbol: str) -> dict[str, Any]:
         keep = ("side", "setup", "score", "entry_price", "sl_price", "target_price", "tb_confidence", "tb_er", "tb_sl_price", "tb_tp_price",
                 "qty", "risk_inr", "net_rr", "rvol", "rsi")
         out["card"] = {k: card.get(k) for k in keep if k in card}
+    out["corp"] = _corp_view(sym)
     w = _swing_map().get(sym)
     if w:
         out["swing"] = {"decision": w.get("decision"), "state": w.get("state"), "plan": w.get("plan"), "score": w.get("momentum_score"),

@@ -32,7 +32,7 @@ from research.strategies import market_context, prepare
 from ops import outcomes
 from ops.model_registry import current_champion
 from ops.store import Store
-from . import tradability
+from . import corp_actions, tradability
 from .context import fetch_context, veto_reasons
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -196,6 +196,9 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
             reasons_avoid.append("overextended (RSI>75 or >25% above SMA50)")
         cx = cctx.get(s, {})
         reasons_avoid += veto_reasons(cx)
+        ca = corp_actions.status(s)
+        reasons_avoid += ["corporate action: " + r for r in ca["reasons"]]
+        notes += ca["notes"]
         t_veto, t_notes = tradability.check(s, f, series, deny, cx.get("ex_div_in_days") if cx else None, HOLD)
         reasons_avoid += t_veto
         notes += t_notes
@@ -239,7 +242,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
                      "qty": qty, "risk_inr": round(qty * risk, 0), "capital_used_inr": round(qty * entry, 0),
                      "est_cost_inr": round(cost_inr, 0), "net_rr_after_cost": round(net_rr, 2),
                      "exit_rule": "stop and target are fixed at entry; send the protective stop to the broker with the entry"},
-            "avoid_reasons": reasons_avoid, "notes": notes,
+            "avoid_reasons": reasons_avoid, "notes": notes, "corp_action": ({"events": ca["events"], "flags": ca["flags"]} if (ca["block"] or ca["caution"]) else None),
             "context": {k: cx for k, cx in cx.items() if k in ("next_earnings", "earnings_in_days", "ex_div_in_days", "sentiment_shadow", "rev_growth_yoy_pct", "profit_growth_yoy_pct", "headlines")} if cx else "not fetched",
         }
         (cards if decision != "AVOID" else watch).append(card)

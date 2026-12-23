@@ -33,6 +33,7 @@ from . import clock
 from .config import MLConfig, ROOT, UniverseItem, kotak_creds_status, load_universe
 from .cost_tax_gate import CostTaxGate, load_trading_config, round_tick
 from .ml_filter import MetaFilter
+from signals import corp_actions
 from .state_ledger import StateLedger, indian_fy_label
 
 IST_TZ = pytz.timezone("Asia/Kolkata")
@@ -290,6 +291,7 @@ class CoPilotEngine:
         self.live_orders_armed = False
         self.candle_source = "MOCK"
         self._seeded_session_date = ""
+        self.ca_skipped: dict[str, str] = {}
         # Intraday AUTO hooks (wired by app.main). Defaults keep AUTO off, e.g. in tests.
         self.auto_mode_fn: Callable[[], bool] = lambda: False
         self.auto_audit_fn: Callable[..., None] = lambda action, detail, ok=True: None
@@ -749,6 +751,11 @@ class CoPilotEngine:
             )
             if not in_win and not force and not self.candle_source.startswith("DUCKDB_LAST_SESSION:"):
                 continue
+            ca = corp_actions.status(sym)
+            if ca["block"]:                       # split/bonus/demerger near: levels re-based, history not comparable
+                self.ca_skipped[sym] = ca["reasons"][0]
+                continue
+            self.ca_skipped.pop(sym, None)
 
             # Long + Short MIS aligned with live Nifty 50 VWAP regime
             side = ""

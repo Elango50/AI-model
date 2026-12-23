@@ -126,6 +126,7 @@
       const l = el("div"), s = el("div", "sym"); s.appendChild(el("span", "", r.symbol));
       if (r.idea) s.appendChild(el("span", "tm-badge " + (r.idea.side === "BUY" ? "buy" : "sell"), r.idea.side === "BUY" ? "B" : "S"));
       if (r.swing) s.appendChild(el("span", "tm-badge sw", "SW"));
+      if (r.ca) { const b = el("span", "tm-badge ca", "CA"); b.title = r.ca === "BLOCK" ? "Split/bonus/corporate action: trading ideas paused" : "Corporate-action news: check before trading"; s.appendChild(b); }
       l.appendChild(s); l.appendChild(el("div", "sec", (r.sector || "").replace(/_/g, " ")));
       const rt = el("div"); rt.appendChild(el("div", "px", r.ltp == null ? "–" : inr(r.ltp)));
       rt.appendChild(el("div", "chg " + cls(r.chg_pct), r.chg_pct == null ? "" : sgn(r.chg_pct) + "%"));
@@ -292,6 +293,18 @@
   function drawRight() {
     const q = S.quote, root = $("tmRight"); root.replaceChildren(); if (!q) return;
     const mock = S.cockpit && S.cockpit.feed_mode !== "KOTAK";
+    // ---- corporate actions + news
+    const cp = q.corp;
+    if (cp && (cp.block || cp.caution || (cp.events || []).length || (cp.news || []).length)) {
+      const cc = el("div", "tm-card" + (cp.block ? " tm-ca-block" : "")); cc.appendChild(el("h3", "", "News & corporate actions"));
+      (cp.events || []).forEach((e) => cc.appendChild(el("span", "tm-chip ev", `${(e.kind || "").replace(/_/g, " ")} ${e.ratio ? e.ratio + ":1 " : ""}ex ${e.ex_date}`)));
+      (cp.flags || []).forEach((f) => cc.appendChild(el("span", "tm-chip", f.replace(/_/g, " "))));
+      (cp.reasons || []).concat(cp.notes || []).forEach((r) => cc.appendChild(el("div", "tm-hint neg", "⚠ " + r)));
+      if (cp.block) cc.appendChild(el("div", "tm-hint", "The system skips this stock for new intraday and swing ideas around the event; charts are split-adjusted."));
+      const ul = el("div", "tm-news");
+      (cp.news || []).slice(0, 6).forEach((n) => { const a = el("a", "", n.title); a.href = n.url; a.target = "_blank"; a.rel = "noopener noreferrer"; const d = el("div", "tm-newsrow"); d.appendChild(a); d.appendChild(el("span", "muted", `${n.src || ""} · ${n.age_days === 0 ? "today" : n.age_days + "d ago"}`)); ul.appendChild(d); });
+      cc.appendChild(ul); root.appendChild(cc);
+    }
     // ---- ticket
     const t = el("div", "tm-card"); t.appendChild(el("h3", "", "Order ticket · " + q.symbol + " · MIS"));
     const side = el("div", "tm-side"); ["BUY", "SELL"].forEach((s) => { const b = el("button", s.toLowerCase() + (S.side === s ? " on" : ""), s); b.onclick = () => { S.side = s; S.sideTouched = true; drawRight(); }; side.appendChild(b); }); t.appendChild(side);

@@ -10,7 +10,7 @@ from execution.reconcile import reconcile_live
 from execution.swing_book import SwingBook
 from research.data import load_daily, refresh_daily, refresh_extras, refresh_recent
 from signals import swing_suggest as ss
-from . import backup as backup_mod
+from . import alerts, backup as backup_mod
 from .store import Store
 
 
@@ -51,6 +51,16 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
             a, b = refresh_daily(symbols, 10), refresh_extras(10)
             return f"FULL refresh: {a['rows']} rows, {a['symbols']} symbols to {a['last']}; extras {b}"
         return f"incremental: {refresh_recent(symbols)}"
+
+    def corporate(opts):
+        from signals import corp_actions
+        res = corp_actions.refresh(symbols, progress=opts["_progress"])
+        held = {p["symbol"] for p in book.active()}
+        for sym in sorted(held):
+            st = corp_actions.status(sym)
+            if st["block"] or st["caution"]:
+                alerts.send(f"corp_{sym}_{(st['events'] or [{'ex_date': 'news'}])[0].get('ex_date')}", f"{sym}: " + "; ".join(st["reasons"] or st["notes"]), severity="WARN", min_interval=86400)
+        return f"{res['symbols']} symbols; {res['with_events']} with recent splits/bonuses; {res['flagged_news']} with corporate-action news"
 
     def retrain(opts):
         from research import false_breakout
@@ -110,6 +120,7 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
 
     return [
         ("data", data, lambda o: o.get("data", True)),
+        ("corporate", corporate, lambda o: not o.get("skip_context")),
         ("retrain", retrain, lambda o: bool(o.get("retrain"))),
         ("suggestions", suggestions, lambda o: True),
         ("positions", positions, lambda o: True),
