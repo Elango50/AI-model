@@ -954,6 +954,10 @@
       <section class="panel"><div class="panel-head"><span>Portfolio risk limits</span><span class="muted">config/trading_config.yaml → swing_risk</span></div><div class="pbody"><table class="sm-tbl" id="opLimits"></table></div></section>
       <section class="panel"><div class="panel-head"><span>Data quality</span></div><div class="pbody" id="opDq"></div></section>
     </div>
+    <section class="panel"><div class="panel-head"><span>Swing broker</span><span class="muted">official APIs only · live orders always start disarmed</span></div>
+      <div class="pbody"><div class="seg" id="brokerSel" style="margin-bottom:10px"><button data-b="kotak">Kotak Neo</button><button data-b="upstox">Upstox</button></div>
+        <div id="brokerInfo" class="muted" style="margin-bottom:10px"></div>
+        <div class="actions" id="brokerActions" style="display:flex;gap:8px;flex-wrap:wrap"></div></div></section>
     <section class="panel"><div class="panel-head"><span>Sync history</span><span class="muted" id="opBackups"></span></div><div class="scroll"><table class="sm-tbl" id="opRuns"></table></div></section>
     <section class="panel"><div class="panel-head"><span>Idea records (append-only, hash-chained)</span></div><div class="pbody" id="opRecords"></div></section>
     <section class="panel"><div class="panel-head"><span>Keyboard shortcuts</span></div><div class="pbody muted">1 Overview · 2 Intraday · 3 Swing · 4 Portfolio · 5 Research · 6 Operations · S Sync · / search swing ideas · Esc close dialogs</div></section>
@@ -1154,6 +1158,7 @@
     }
 
     async function loadOps() {
+      loadBroker();
       let o; try { o = await getJ("/api/ops/status"); } catch (e) { toast("Operations failed to load: " + e, "err"); return; }
       const dq = o.data_quality || {};
       $("opKpis").replaceChildren(tile("Feed", o.feed_mode, "intraday cockpit feed"), tile("Live orders", o.live_orders_armed ? "ARMED" : "Disarmed", o.live_frozen ? "FROZEN by reconciler" : "no reconcile mismatch", o.live_orders_armed ? "amb" : "pos"),
@@ -1170,6 +1175,37 @@
       table($("opRuns"), ["#", "Started", "Result", "Options", "Steps"], o.sync_runs.map((r) => [r.id, r.started.replace("T", " "), vp(r.ok ? "OK" : "ERRORS", r.ok ? "good" : "bad"), Object.entries(r.options).filter(([, v]) => v === true).map(([k]) => k).join(", ") || "default",
         el("span", "muted", r.steps.map((s) => s.name + (s.status === "ok" ? "✓" : "✗") + (s.seconds != null ? " " + s.seconds + "s" : "")).join(" · "))]));
     }
+
+    function promptBox(title, lines, placeholder, okLabel) {
+      return new Promise((resolve) => {
+        const m = el("div", "modal"), c = el("div", "modal-card"); c.appendChild(el("h3", "", title));
+        lines.forEach((l) => { const p = el("div", "muted", l); p.style.margin = "4px 0"; c.appendChild(p); });
+        const inp = el("input"); inp.placeholder = placeholder; inp.style.cssText = "width:100%;margin-top:8px"; c.appendChild(inp);
+        const a = el("div", "actions"), no = el("button", "btn", "Cancel"), ok = el("button", "btn sell", okLabel); a.append(no, ok); c.appendChild(a); m.appendChild(c); document.body.appendChild(m);
+        const done = (v) => { m.remove(); resolve(v); }; no.onclick = () => done(null); ok.onclick = () => done(inp.value); m.onclick = (e) => { if (e.target === m) done(null); }; inp.focus();
+      });
+    }
+    async function loadBroker() {
+      let b; try { b = await getJ("/api/broker"); } catch (e) { return; }
+      $("brokerSel").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.b === b.swing_broker));
+      const k = b.kotak, u = b.upstox, act = $("brokerActions"); act.replaceChildren();
+      const line = (n, ok, armed, extra) => n + ": " + (ok ? "connected" : "not connected") + (ok ? (armed ? ", live orders ARMED" : ", live orders disarmed") : "") + (extra || "");
+      $("brokerInfo").textContent = "Active for swing → " + (b.swing_broker === "upstox" ? "Upstox" : "Kotak Neo") + ". " + line("Kotak", k.connected, k.armed, "") + " · " +
+        line("Upstox", u.connected, u.live_orders_armed, u.token_expires ? " (login valid until " + u.token_expires.replace("T", " ").slice(0, 16) + ")" : "") + (u.api_key && u.api_secret ? "" : " · Upstox keys missing: set UPSTOX_API_KEY / UPSTOX_API_SECRET in .env and restart");
+      const login = el("button", "btn", u.connected ? "Re-login to Upstox" : "Log in to Upstox");
+      login.onclick = async () => { try { const r = await getJ("/api/upstox/login_url"); if (!r.url) throw new Error(r.detail || "no URL"); window.open(r.url, "_blank", "noopener"); toast("Log in at Upstox in the new tab, then press Refresh here.", "ok"); } catch (e) { toast(String(e.message || e), "err"); } };
+      act.appendChild(login);
+      if (u.connected && !u.live_orders_armed) { const arm = el("button", "btn sell", "Arm Upstox live orders…");
+        arm.onclick = async () => { const ph = await promptBox("Arm Upstox live orders?", ["Real orders can be placed with real money from this app.", "Strategy promotion, model health and the other gates still apply to every order.", "Type ENABLE_LIVE_ORDERS to confirm."], "ENABLE_LIVE_ORDERS", "Arm"); if (ph == null) return;
+          try { await call("/api/upstox/arm", "POST", { confirm_phrase: ph }); toast("Upstox armed", "ok"); } catch (e) { toast(e.message, "err"); } loadBroker(); };
+        act.appendChild(arm); }
+      if (u.live_orders_armed) { const dis = el("button", "btn", "Disarm Upstox"); dis.onclick = async () => { try { await call("/api/upstox/disarm", "POST"); toast("Upstox disarmed", "ok"); } catch (e) { toast(e.message, "err"); } loadBroker(); }; act.appendChild(dis); }
+      const rf = el("button", "btn", "Refresh"); rf.onclick = loadBroker; act.appendChild(rf);
+    }
+    document.addEventListener("click", async (e) => {
+      const bt = e.target.closest("#brokerSel button"); if (!bt) return;
+      try { await call("/api/broker/select", "POST", { name: bt.dataset.b }); toast("Swing broker: " + bt.textContent, "ok"); } catch (err) { toast(err.message, "err"); } loadBroker();
+    });
 
     const LIMIT_LABEL = { max_positions: "Max open positions", max_per_sector: "Max positions per sector", max_open_risk_pct: "Max total risk if every stop hits", max_deployed_pct: "Max capital in use",
       drawdown_lock_pct: "Stop new trades after a drawdown of", max_adv_participation_pct: "Max share of a stock's daily volume", max_monthly_loss_pct: "Stop new trades after a monthly loss of",
