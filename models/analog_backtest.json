@@ -1,0 +1,117 @@
+{
+ "horizon_days": 10,
+ "cost_rt": 0.004,
+ "universe": "PIT Nifty100 (ex-members w/o prices missing)",
+ "walk_forward": "quarterly refit, 5-day test spacing, purge H+5d",
+ "eval": {
+  "all": {
+   "n_dates": 354,
+   "IC_analog": 0.01,
+   "IC_t": 1.38,
+   "IC_rs60": 0.0014,
+   "IC_dist200": 0.0019,
+   "top_decile_net_ret_%": 0.367,
+   "all_members_%": 0.32,
+   "random_decile_%": 0.383,
+   "bottom_decile_%": 0.35,
+   "top_minus_all_t": 0.33,
+   "top_winrate": 0.534
+  },
+  "holdout_2023+": {
+   "n_dates": 198,
+   "IC_analog": 0.0115,
+   "IC_t": 1.29,
+   "IC_rs60": 0.0071,
+   "IC_dist200": 0.0069,
+   "top_decile_net_ret_%": 0.158,
+   "all_members_%": 0.183,
+   "random_decile_%": 0.136,
+   "bottom_decile_%": -0.012,
+   "top_minus_all_t": -0.13,
+   "top_winrate": 0.5
+  },
+  "pre_2023": {
+   "n_dates": 156,
+   "IC_analog": 0.0081,
+   "IC_t": 0.68,
+   "IC_rs60": -0.0059,
+   "IC_dist200": -0.0044,
+   "top_decile_net_ret_%": 0.633,
+   "all_members_%": 0.494,
+   "random_decile_%": 0.46,
+   "bottom_decile_%": 0.81,
+   "top_minus_all_t": 0.67,
+   "top_winrate": 0.577
+  }
+ },
+ "calibration_pwin": [
+  {
+   "pred": 0.376,
+   "real": 0.528,
+   "n": 6968
+  },
+  {
+   "pred": 0.445,
+   "real": 0.505,
+   "n": 7415
+  },
+  {
+   "pred": 0.482,
+   "real": 0.504,
+   "n": 6760
+  },
+  {
+   "pred": 0.518,
+   "real": 0.496,
+   "n": 6964
+  },
+  {
+   "pred": 0.594,
+   "real": 0.498,
+   "n": 6697
+  }
+ ],
+ "exit_comparison_top_decile": {
+  "hold_10d [all]": {
+   "mean_net_%": 0.361,
+   "win": 0.514,
+   "n": 3267
+  },
+  "hold_10d [holdout]": {
+   "mean_net_%": 0.157,
+   "win": 0.495,
+   "n": 1863
+  },
+  "fixed_-5/+8 [all]": {
+   "mean_net_%": 0.083,
+   "win": 0.493,
+   "n": 3267
+  },
+  "fixed_-5/+8 [holdout]": {
+   "mean_net_%": -0.181,
+   "win": 0.473,
+   "n": 1863
+  },
+  "fixed_-3/+6 [all]": {
+   "mean_net_%": -0.003,
+   "win": 0.456,
+   "n": 3267
+  },
+  "fixed_-3/+6 [holdout]": {
+   "mean_net_%": -0.214,
+   "win": 0.442,
+   "n": 1863
+  },
+  "analog_stop=MAEq20,target=MFEq50 [all]": {
+   "mean_net_%": -0.04,
+   "win": 0.551,
+   "n": 3267
+  },
+  "analog_stop=MAEq20,target=MFEq50 [holdout]": {
+   "mean_net_%": -0.302,
+   "win": 0.525,
+   "n": 1863
+  }
+ },
+ "caveats": "close-only paths; overlapping 10d outcomes (t-stats overstated); survivorship partly remains (delisted losers missing)"
+}
