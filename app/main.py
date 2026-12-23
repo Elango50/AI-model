@@ -190,6 +190,20 @@ async def reset_state() -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.get("/api/screener/debug/{symbol}")
+async def screener_debug(symbol: str) -> dict[str, Any]:
+    """Read-only: what the screener holds in memory for one symbol (bar count, first/last bars, metrics)."""
+    sym = symbol.upper()
+    c = engine.candles
+    with c._lock:
+        bars = list(c._bars.get(sym, []))
+        pc = c._prev_close.get(sym)
+    def _b(b): return {k: (str(v) if k == "ts" else v) for k, v in b.items() if k in ("ts", "open", "high", "low", "close", "volume", "vwap")}
+    return {"symbol": sym, "candle_source": engine.candle_source, "seeded_session": engine._seeded_session_date, "bars": len(bars),
+            "prev_close": pc, "first": _b(bars[0]) if bars else None, "last": _b(bars[-1]) if bars else None,
+            "metrics": c.metrics(sym), "tick_count": c.tick_count}
+
+
 @app.post("/api/screener/rescan")
 async def screener_rescan() -> dict[str, Any]:
     return engine.force_rescan()

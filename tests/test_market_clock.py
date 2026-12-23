@@ -50,3 +50,17 @@ def test_test_run_cannot_reach_real_telegram():
     from ops import alerts
     assert os.environ.get("TELEGRAM_BOT_TOKEN", "") == "" and os.environ.get("TELEGRAM_CHAT_ID", "") == ""
     assert alerts.send("must_not_send", "should stay local", min_interval=0) is False
+
+
+def test_ticks_in_the_same_5m_bucket_build_one_bar():
+    """Regression: nanosecond noise in the market clock made each tick open a new one-tick bar (flat bars, VWAP==price)."""
+    import time as _t
+    from core.screener_engine import Passive5mStore
+    clock._install_for_tests(1766465100.0)         # fixed instant on a weekday
+    st = Passive5mStore(["INFY"])
+    for px in (100.0, 101.0, 99.5, 100.5):
+        st.on_tick("INFY", px, cum_vol=1000.0 + px)
+        _t.sleep(0.002)
+    bars = st._bars["INFY"]
+    assert len(bars) == 1 and bars[0]["high"] == 101.0 and bars[0]["low"] == 99.5
+    assert clock.now_ist().nanosecond == 0

@@ -132,7 +132,8 @@ def epoch() -> float:
 
 def now_ist() -> pd.Timestamp:
     """Verified current market time in IST. Raises ClockUnverified if unsynced."""
-    return pd.Timestamp(epoch(), unit="s", tz="UTC").tz_convert(IST)
+    # floor to microseconds: stray nanoseconds made every tick look like a new 5-minute bucket
+    return pd.Timestamp(epoch(), unit="s", tz="UTC").tz_convert(IST).floor("us")
 
 
 def now_ist_or_none() -> pd.Timestamp | None:

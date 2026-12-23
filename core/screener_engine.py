@@ -1981,6 +1981,8 @@ class CoPilotEngine:
             else:
                 self.candle_source = "KOTAK_AWAITING_TICKS"
                 self._seeded_session_date = ""
+        _n = [len(self.candles._bars.get(x, [])) for x in self.symbols]
+        self._log("INFO", "KOTAK", f"Seeded bars: source={self.candle_source} symbols_with_bars={sum(1 for n in _n if n)} median_bars={int(np.median(_n)) if _n else 0}")
         bridge.start_streams()
         with self._lock:
             if self.kotak:
