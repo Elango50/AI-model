@@ -74,6 +74,32 @@ def _drop_partial_bar(data: dict[str, pd.DataFrame]) -> str | None:
     return None
 
 
+def _align_asof(data: dict[str, pd.DataFrame], skip: set[str], min_cov: float = 0.8) -> str | None:
+    """Pick the as-of date every series can share. Yahoo sometimes lacks a day for the benchmark and a slice of
+    stocks (or leaves a stale half-filled row); requiring every last bar to be identical then silently dropped most
+    of the universe. Use the latest benchmark date covered by >= min_cov of the stocks and cut all frames there."""
+    bench = data[BENCH_NAME]
+    stocks = {k: d for k, d in data.items() if k not in skip}
+    n = len(stocks)
+    chosen = None
+    for dt in bench.index[::-1][:10]:
+        if sum(dt in d.index for d in stocks.values()) / max(1, n) >= min_cov:
+            chosen = dt
+            break
+    if chosen is None:
+        return None
+    latest = max(d.index[-1] for d in stocks.values())
+    msgs = []
+    if chosen < latest:
+        msgs.append(f"data gap: benchmark/most stocks end {chosen.date()} while some bars run to {latest.date()}; using {chosen.date()}")
+    for k in data:
+        data[k] = data[k][data[k].index <= chosen]
+    lacking = [k for k in stocks if data[k].empty or data[k].index[-1] != chosen]
+    if lacking:
+        msgs.append(f"{len(lacking)} symbols lack a {chosen.date()} bar and are skipped")
+    return "; ".join(msgs) or None
+
+
 def _round_tick(x: float) -> float:
     return round(round(x / 0.05) * 0.05, 2)
 
@@ -89,6 +115,8 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
         print("incremental refresh:", refresh_recent(symbols))
     data = load_daily(symbols)
     note = _drop_partial_bar(data)
+    gap_note = _align_asof(data, {BENCH_NAME, *EXTRAS})
+    note = "; ".join(x for x in (note, gap_note) if x) or None
     dq = dq_mod.check_all(data, {BENCH_NAME, *EXTRAS})
     store.put("data_quality", dq)
     bad = set(dq["exclude"])

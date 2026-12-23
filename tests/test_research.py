@@ -95,3 +95,17 @@ def test_event_features_match_between_training_and_live_shape():
     ev = event_features(f, np.array([n - 1]))
     extra = {"breadth50", "recent_false_rate"}
     assert set(FEATURES) - extra <= set(ev.columns)
+
+
+def test_asof_alignment_survives_a_missing_benchmark_day():
+    import pandas as pd
+    from signals import swing_suggest as ss
+    from research.data import BENCH_NAME
+    idx = pd.bdate_range("2026-12-14", periods=6)          # 14..21
+    def frame(ix): return pd.DataFrame({"close": 1.0}, index=ix)
+    data = {BENCH_NAME: frame(idx[:5])}                     # benchmark lacks the last day
+    for i in range(10):
+        data[f"S{i}"] = frame(idx if i < 8 else idx[:5])    # most stocks have the extra stale day
+    note = ss._align_asof(data, {BENCH_NAME})
+    assert data["S0"].index[-1] == idx[4] and data[BENCH_NAME].index[-1] == idx[4]
+    assert note and "data gap" in note
