@@ -15,11 +15,14 @@
     })();
   </script>
   <title>Nifty 100 Co-Pilot</title>
+  <link rel="stylesheet" href="/static/terminal.css" />
+  <script src="/static/vendor/lightweight-charts.js"></script>
+  <script src="/static/terminal.js"></script>
   <style>
     :root {
-      --bg: #0a0e16; --panel: #111827; --panel-2: #0d1420; --raise: #172033; --border: #202c3f; --border-2: #2b3a52;
-      --text: #e6eaf2; --muted: #8fa0b8; --green: #34d399; --red: #fb7185; --amber: #fbbf24; --cyan: #38bdf8; --violet: #a78bfa;
-      --green-bg: rgba(52,211,153,.12); --red-bg: rgba(251,113,133,.12); --amber-bg: rgba(251,191,36,.12); --cyan-bg: rgba(56,189,248,.12);
+      --bg: #0b0d13; --panel: #14171f; --panel-2: #0f1218; --raise: #1c2030; --border: #232838; --border-2: #2f3550;
+      --text: #e6eaf2; --muted: #8fa0b8; --green: #34d399; --red: #fb7185; --amber: #fbbf24; --cyan: #8c7cff; --violet: #a78bfa;
+      --green-bg: rgba(52,211,153,.12); --red-bg: rgba(251,113,133,.12); --amber-bg: rgba(251,191,36,.12); --cyan-bg: rgba(140,124,255,.14);
       --r: 10px; --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.18);
       --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
       --font: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -36,14 +39,14 @@
     /* ---------- shell ---------- */
     .stale-banner { background: #7f1d1d; color: #fff; text-align: center; padding: 8px 12px; font-weight: 700; letter-spacing: .04em; font-size: 12.5px; }
     .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-              padding: 10px 20px; background: rgba(17,24,39,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+              padding: 8px 16px; background: rgba(20,23,31,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
     .dot.off { background: var(--red); box-shadow: 0 0 0 3px rgba(251,113,133,.18); }
     .brand { font-weight: 800; letter-spacing: .06em; font-size: 14px; margin-right: 4px; }
     .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
             font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-    .chip.ro { border-color: rgba(56,189,248,.4); color: var(--cyan); background: var(--cyan-bg); }
+    .chip.ro { border-color: rgba(140,124,255,.4); color: var(--cyan); background: var(--cyan-bg); }
     .chip.bull { border-color: rgba(52,211,153,.45); color: var(--green); background: var(--green-bg); }
     .chip.bear { border-color: rgba(251,113,133,.45); color: var(--red); background: var(--red-bg); }
     .chip.warn { border-color: rgba(251,191,36,.45); color: var(--amber); background: var(--amber-bg); }
@@ -51,10 +54,10 @@
     .chip.phase-lock { border-color: var(--red); color: #fff; background: #be123c; }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 13px; border-radius: 8px; border: 1px solid var(--border-2);
            background: var(--raise); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s, transform .05s; }
-    .btn:hover { background: #1f2c45; border-color: #3a4d6b; } .btn:active { transform: translateY(1px); }
+    .btn:hover { background: #262c44; border-color: #454d73; } .btn:active { transform: translateY(1px); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
-    .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #04121d; } .btn.primary:hover { background: #7dd3fc; }
-    .btn.active { border-color: rgba(56,189,248,.5); color: var(--cyan); background: var(--cyan-bg); }
+    .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #0b0820; } .btn.primary:hover { background: #a99cff; }
+    .btn.active { border-color: rgba(140,124,255,.5); color: var(--cyan); background: var(--cyan-bg); }
     .btn.buy { border-color: rgba(52,211,153,.5); color: var(--green); background: var(--green-bg); }
     .btn.sell { border-color: rgba(251,113,133,.5); color: var(--red); background: var(--red-bg); }
     .btn.warn { border-color: rgba(251,191,36,.5); color: var(--amber); background: var(--amber-bg); }
@@ -245,13 +248,14 @@
           <a class="btn ghost" href="/api/export/ledger.csv" download="itr3_speculative_ledger.csv">Export ITR-3 CSV</a>
           <hr>
           <button class="btn ghost warn" id="btnReset">Reset day</button>
-          <div class="muted" style="padding:6px 8px;font-size:11px">Shortcuts: <kbd>1</kbd> Intraday · <kbd>2</kbd> Swing · <kbd>S</kbd> Sync · <kbd>/</kbd> Search</div>
+          <div class="muted" style="padding:6px 8px;font-size:11px">Shortcuts: <kbd>1</kbd> Terminal · <kbd>3</kbd> Intraday · <kbd>4</kbd> Swing · <kbd>S</kbd> Sync · <kbd>/</kbd> Search</div>
         </div>
       </div>
     </div>
   </header>
 
   <nav class="tabs">
+    <button class="tab" data-tab="terminal">Terminal</button>
     <button class="tab" data-tab="overview">Overview</button>
     <button class="tab" id="tabIntraday" data-tab="intraday">Intraday</button>
     <button class="tab" id="tabSwing" data-tab="swing">Swing <span class="count" id="swCount">–</span></button>
@@ -901,6 +905,8 @@
     }
     connectWS();
   </script>
+  <main class="wrap hidden" id="pgTerminal"></main>
+
   <main class="wrap hidden" id="pgOverview">
     <div id="ovVerdict"></div>
     <div class="kpis" id="ovKpis"></div>
@@ -991,14 +997,14 @@
     [["optRetrain", "retrain"], ["optFull", "full"], ["optIntraday", "intraday"]].forEach(([id, k]) => { $(id).checked = store.get("opt." + k, false); $(id).addEventListener("change", () => store.set("opt." + k, $(id).checked)); });
     document.addEventListener("keydown", (e) => {
       if (e.target.matches("input, select, textarea") || e.ctrlKey || e.metaKey || document.querySelector(".modal:not(.hidden)")) { if (e.key === "Escape") e.target.blur?.(); return; }
-      if (/^[1-6]$/.test(e.key)) showTab(ORDER[+e.key - 1]);
-      else if (e.key.toLowerCase() === "s") $("btnSync").click(); else if (e.key === "/") { e.preventDefault(); showTab("swing"); $("swSearch").focus(); }
+      if (/^[1-7]$/.test(e.key)) showTab(ORDER[+e.key - 1]);
+      else if (e.key.toLowerCase() === "s") $("btnSync").click(); else if (e.key === "/" && store.get("tab", "terminal") !== "terminal") { e.preventDefault(); showTab("swing"); $("swSearch").focus(); }
     });
 
     // ---------------------------------------------------------------- tabs
     let swData = null, swPos = null, refreshTimer = null, EXPAND = new URLSearchParams(location.search).get("expand") === "1";
     function showTab(name) {
-      if (!PAGES[name]) name = "overview"; store.set("tab", name);
+      if (!PAGES[name]) name = "terminal"; store.set("tab", name);
       ORDER.forEach((n) => $(PAGES[n]).classList.toggle("hidden", n !== name));
       $("intradayStrip").classList.toggle("hidden", name !== "intraday");
       document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
@@ -1007,8 +1013,8 @@
     document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
     // ---------------------------------------------------------------- platform pages (Overview / Portfolio / Research / Operations)
-    const PAGES = { overview: "pgOverview", intraday: "intradayTab", swing: "swingTab", portfolio: "pgPortfolio", research: "pgResearch", ops: "pgOps" };
-    const ORDER = ["overview", "intraday", "swing", "portfolio", "research", "ops"];
+    const PAGES = { terminal: "pgTerminal", overview: "pgOverview", intraday: "intradayTab", swing: "swingTab", portfolio: "pgPortfolio", research: "pgResearch", ops: "pgOps" };
+    const ORDER = ["terminal", "overview", "intraday", "swing", "portfolio", "research", "ops"];
     const getJ = (u) => fetch(u).then((r) => r.json());
     const tile = (k, v, s, cls) => { const d = el("div", "kpi"); d.appendChild(el("span", "k", k)); d.appendChild(el("span", "v " + (cls || ""), v)); d.appendChild(el("span", "s", s || "")); return d; };
     const vp = (text, kind) => el("span", "vpill " + kind, text);
@@ -1160,7 +1166,7 @@
         el("span", "muted", r.steps.map((s) => s.name + (s.status === "ok" ? "✓" : "✗") + (s.seconds != null ? " " + s.seconds + "s" : "")).join(" · "))]));
     }
 
-    function loadPage(name) { if (name === "intraday") loadIdMode(); ({ overview: loadOverview, swing: loadSwing, portfolio: loadPortfolio, research: loadResearch, ops: loadOps }[name] || (() => {}))(); }
+    function loadPage(name) { if (name === "intraday") loadIdMode(); if (name === "terminal" && window.Terminal) window.Terminal.show(); ({ overview: loadOverview, swing: loadSwing, portfolio: loadPortfolio, research: loadResearch, ops: loadOps }[name] || (() => {}))(); }
 
 
     // intraday: collapsible secondary panels + tax detail toggle
@@ -1378,7 +1384,7 @@
       if (s.running) sawRun = true;
       renderSync(s);
       if (s.running) { wasRunning = true; syncTimer = setTimeout(pollSync, 1000); }
-      else { syncTimer = null; if (wasRunning) { wasRunning = false; toast(s.ok ? "Sync complete" : "Sync finished with errors — see the panel", s.ok ? "ok" : "err"); loadPage(store.get("tab", "overview")); } }
+      else { syncTimer = null; if (wasRunning) { wasRunning = false; toast(s.ok ? "Sync complete" : "Sync finished with errors — see the panel", s.ok ? "ok" : "err"); loadPage(store.get("tab", "terminal")); } }
     }
     $("spClose").addEventListener("click", () => { dismissed = true; $("syncPanel").classList.add("hidden"); });
     $("btnSync").addEventListener("click", async () => {
@@ -1394,8 +1400,8 @@
     });
 
     // ---------------------------------------------------------------- boot + gentle auto-refresh
-    setInterval(() => { if (!document.hidden && !wasRunning) loadPage(store.get("tab", "overview")); }, 60000);
-    showTab(new URLSearchParams(location.search).get("tab") || store.get("tab", "overview"));
+    setInterval(() => { if (!document.hidden && !wasRunning) loadPage(store.get("tab", "terminal")); }, 60000);
+    showTab(new URLSearchParams(location.search).get("tab") || store.get("tab", "terminal"));
     fetch("/api/swing/suggestions").then((r) => r.json()).then((d) => { if (d.available) $("swCount").textContent = d.suggestions.filter((c) => c.decision === "TAKE_AT_OPEN").length || d.suggestions.length; }).catch(() => {});
     pollSync();
   })();

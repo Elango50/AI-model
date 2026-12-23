@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import security
+from app import charts, security
 from core import clock
 from core.screener_engine import CoPilotEngine
 from execution import modes, portfolio_risk
@@ -32,6 +32,7 @@ from signals import swing_suggest
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 engine = CoPilotEngine(feed_mode="MOCK")
+charts.bind(engine)
 logging_setup.setup()
 store = Store()
 book = SwingBook(store)
@@ -63,6 +64,7 @@ async def _clock_unverified(_request, exc):
     # Market time is never taken from the local system clock; without a verified online reading actions are refused.
     return JSONResponse(status_code=503, content={"detail": f"market clock unverified: {exc}"})
 API_TOKEN = security.install(app)
+app.include_router(charts.router)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
