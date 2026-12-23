@@ -33,6 +33,7 @@ from ops import outcomes
 from ops.model_registry import current_champion
 from ops.store import Store
 from . import corp_actions, tradability
+from . import book_rules
 from .context import fetch_context, veto_reasons
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,6 +134,14 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
         regime["expected_gap"] = gap_model.predict_next()      # structural: US/Asia/crude/FX since the Indian close
     except Exception as e:                                       # informational only: never block suggestions
         regime["expected_gap"] = {"error": f"{type(e).__name__}: {e}"}
+    try:
+        from . import book_rules
+        ms = book_rules.market_score(data[BENCH_NAME]).iloc[-1]
+        book_market = {"stance": str(ms["stance"]), "score": int(ms["score"]), "weekly_ma_up": bool(ms["wk_up"]),
+                       "ma17_up": bool(ms["d17_up"]), "macd_up": bool(ms["macd_up"]), "adx": round(float(ms["adx"]), 1)}
+    except Exception as e:
+        book_market = {"stance": "NET_LONG", "error": f"{type(e).__name__}: {e}"}
+    regime["book_market"] = book_market
     size_mult = 1.0 if regime["mkt_full"] else (0.5 if regime["nifty_up"] else 0.0)
     regime["size_multiplier"] = size_mult
     regime["stance"] = ("FULL: with the market" if size_mult == 1.0 else
@@ -228,6 +237,14 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
         net_rr = ((target - entry) * qty - cost_inr) / ((risk * qty) + cost_inr) if qty else 0.0
         if qty and net_rr < 1.4:
             notes.append(f"cost-marginal: net R:R {net_rr:.2f} after ~INR {cost_inr:.0f} costs (small risk budget; consider more capital per trade)")
+        try:
+            pb = book_rules.playbook(book_rules.add_indicators(data[s]), book_market)
+            pb["note"] = ("Book playbook agrees" if pb["allowed"] else
+                          "Book playbook does NOT confirm (mode %s, market %s)" % (pb["mode"], pb["market_stance"]))
+            pb["status"] = "ADVISORY: book rules failed the promotion test (best +0.06R); do not override the model/vetoes"
+            notes.append(pb["note"] + f" [{pb['mode']}/{pb['stage']}, ADX {pb['adx']}]")
+        except Exception as e:
+            pb = {"error": f"{type(e).__name__}: {e}"}
         decision = "AVOID" if reasons_avoid else ("TAKE_AT_OPEN" if triggered else "WATCH_TRIGGER")
         card = {
             "symbol": s, "sector": sectors.get(s, "OTHER"), "decision": decision, "state": "BREAKOUT_TRIGGERED" if triggered else "NEAR_BREAKOUT",
@@ -242,7 +259,7 @@ def build(capital: float, refresh: bool, with_context: bool, top_n: int = 25, st
                      "qty": qty, "risk_inr": round(qty * risk, 0), "capital_used_inr": round(qty * entry, 0),
                      "est_cost_inr": round(cost_inr, 0), "net_rr_after_cost": round(net_rr, 2),
                      "exit_rule": "stop and target are fixed at entry; send the protective stop to the broker with the entry"},
-            "avoid_reasons": reasons_avoid, "notes": notes, "corp_action": ({"events": ca["events"], "flags": ca["flags"]} if (ca["block"] or ca["caution"]) else None),
+            "playbook": pb, "avoid_reasons": reasons_avoid, "notes": notes, "corp_action": ({"events": ca["events"], "flags": ca["flags"]} if (ca["block"] or ca["caution"]) else None),
             "context": {k: cx for k, cx in cx.items() if k in ("next_earnings", "earnings_in_days", "ex_div_in_days", "sentiment_shadow", "rev_growth_yoy_pct", "profit_growth_yoy_pct", "headlines")} if cx else "not fetched",
         }
         (cards if decision != "AVOID" else watch).append(card)

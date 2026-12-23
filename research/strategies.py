@@ -182,6 +182,37 @@ def _pa_breakout(f, p, _sym):
     return entry, None, level
 
 
+def _book_frame(f):
+    from signals import book_rules as br
+    if "_book" not in f.attrs:
+        b = br.add_indicators(f[["open", "high", "low", "close", "volume"]])
+        b["mode"] = br.mode_series(b)
+        b["liq"] = br.liquid(b)
+        f.attrs["_book"] = b
+    return f.attrs["_book"]
+
+
+def _book_trend(f, p, _sym):
+    from signals import book_rules as br
+    b = _book_frame(f)
+    e = br.trend_entry(b, p["vol_mult"]) & (b["mode"] == "TREND") & b["liq"] & f["nifty_up"].astype(bool)
+    return _arr(e), None
+
+
+def _book_range(f, p, _sym):
+    from signals import book_rules as br
+    b = _book_frame(f)
+    e = br.range_entry(b) & (b["mode"] == "RANGE") & b["liq"] & f["nifty_up"].astype(bool) & (b["close"] > b["sma200"])
+    return _arr(e), None
+
+
+def _book_dynamic(f, p, _sym):
+    """Both playbooks, chosen per bar by ADX mode, only when the index is net-long (book's market-direction rule)."""
+    t, _ = _book_trend(f, {"vol_mult": 1.5}, _sym)
+    r, _ = _book_range(f, p, _sym)
+    return t | r, None
+
+
 def _grid(**axes) -> list[dict]:
     keys = list(axes)
     return [dict(zip(keys, vals)) for vals in itertools.product(*axes.values())]
@@ -204,6 +235,12 @@ STRATEGIES: list[Strategy] = [
              "ATR(14)/ATR(50) < 0.8 squeeze then 10d-high breakout in an uptrend"),
     Strategy("trend_pullback", "swing", _grid(stop_atr=[2.0, 3.0], rr=[2.0, 3.0], maxhold=[10]), _pullback,
              "Uptrend (SMA50>SMA100) pullback to EMA20 that closes back above it, RSI14 35-55"),
+    Strategy("book_trend", "swing", _grid(vol_mult=[1.5], stop_atr=[1.5, 2.5], rr=[2.0, 3.0], maxhold=[10]), _book_trend,
+             "Book trend entry: fresh 26d/52w high, ADX>20 +DI>-DI, volume>=1.5x50d, expansion stage, NIFTY up"),
+    Strategy("book_range", "swing", _grid(stop_atr=[1.5, 2.5], rr=[1.5, 2.0], maxhold=[10]), _book_range,
+             "Book range entry: ADX<=20-25 sideways, at 40d support, stochastic cross-up from oversold, RSI<45"),
+    Strategy("book_dynamic", "swing", _grid(stop_atr=[2.0], rr=[2.0], maxhold=[10]), _book_dynamic,
+             "Book playbook switching trend/range by ADX, only when NIFTY net-long"),
     Strategy("placebo_random", "swing", _grid(prob=[0.02], stop_atr=[2.0], rr=[2.0], maxhold=[10]), _placebo,
              "Random entries (validator sanity check: this MUST be rejected)"),
 ]
