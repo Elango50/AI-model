@@ -39,8 +39,8 @@ book = SwingBook(store)
 from execution import brokers as _brokers  # noqa: E402
 from execution.upstox_broker import UpstoxBroker  # noqa: E402
 upstox = UpstoxBroker()
-_broker = _brokers.make_getter(store, _kotak, upstox)
 _kotak = lambda: getattr(engine, "kotak", None)  # noqa: E731
+_broker = _brokers.make_getter(store, _kotak, upstox)
 # Intraday AUTO plumbing: the engine asks the mode store whether AUTO is on, and reports every automated action to the audit log.
 engine.auto_mode_fn = lambda: modes.get_mode(store, "intraday") == "AUTO"
 engine.auto_audit_fn = lambda action, detail, ok=True: store.audit(action, detail, ok=ok)
