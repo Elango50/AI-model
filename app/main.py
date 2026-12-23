@@ -298,6 +298,23 @@ async def premarket_generate(req: PremarketReq) -> dict[str, Any]:
     return await asyncio.to_thread(engine.run_premarket_sheet, req.headlines)
 
 
+class HistReq(BaseModel):
+    days: int = 365
+
+
+@app.post("/api/kotak/history_backfill")
+async def kotak_history_backfill(req: HistReq) -> dict[str, Any]:
+    res = await asyncio.to_thread(engine.start_history_backfill, max(30, min(1500, req.days)))
+    if not res.get("ok"):
+        raise HTTPException(status_code=409, detail=res.get("error", "failed"))
+    return res
+
+
+@app.get("/api/kotak/history_backfill")
+async def kotak_history_status() -> dict[str, Any]:
+    return getattr(engine, "hist_job", None) or {"running": False}
+
+
 @app.post("/api/ml/ranker")
 async def ml_ranker_train() -> dict[str, Any]:
     res = await asyncio.to_thread(engine.run_ranker_train)

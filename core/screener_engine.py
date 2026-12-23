@@ -1915,6 +1915,34 @@ class CoPilotEngine:
         }
 
     # ------------------------------------------------------------------ Milestones 3 & 4 Actions
+    def start_history_backfill(self, days: int = 365) -> dict[str, Any]:
+        """Background multi-month 5m backfill from Kotak using the live session (no second login)."""
+        b = self.kotak
+        if b is None or not getattr(b, "connected", False):
+            return {"ok": False, "error": "Kotak not connected - log in first"}
+        st = getattr(self, "hist_job", None)
+        if st and st.get("running"):
+            return {"ok": False, "error": "A history backfill is already running", "status": st}
+        from feeds import kotak_history
+        end_dt = self._now_dt().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
+        self.hist_job = {"running": True, "days": days, "symbol": "", "done": 0, "total": len(self.symbols), "rows": 0, "stop": False, "result": None}
+
+        def prog(sym, i, n, rows):
+            self.hist_job.update(symbol=sym, done=i, rows=rows)
+
+        def work():
+            try:
+                res = kotak_history.run(b, list(self.symbols), end_dt, days, progress=prog, should_stop=lambda: self.hist_job["stop"])
+            except Exception as e:
+                res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            self.hist_job.update(running=False, result=res)
+            self._log("OK" if res.get("ok") else "WARN", "KOTAK", f"history backfill finished: {res}")
+            if res.get("ok"):
+                self._load_hist_closes_cache()
+
+        threading.Thread(target=work, daemon=True, name="kotak-history").start()
+        return {"ok": True, "status": self.hist_job}
+
     def run_market_backfill(self) -> dict[str, Any]:
         res = backfill_market_data(self.symbols, period_5m="60d")
         if res.get("ok"):
