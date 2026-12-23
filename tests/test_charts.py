@@ -39,11 +39,9 @@ def test_watchlist_and_quote():
     assert q["symbol"] == "INFY" and q.get("hi52") and q.get("ltp")
 
 
-def test_terminal_page_assets_are_wired():
+def test_terminal_tab_removed():
     html = c.get("/").text
-    assert 'id="pgTerminal"' in html and "/static/terminal.js" in html and "/static/vendor/lightweight-charts.js" in html
-    assert c.get("/static/terminal.js").status_code == 200 and c.get("/static/terminal.css").status_code == 200
-    assert c.get("/static/vendor/lightweight-charts.js").status_code == 200
+    assert "pgTerminal" not in html and 'data-tab="terminal"' not in html
 
 
 def test_split_adjustment_makes_history_continuous():

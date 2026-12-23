@@ -59,7 +59,7 @@
   const TIP_SEL = ".lbl, .k, th, .chip, .stat span, .kpi .k, .seg button, .vpill, .tm-pill, label, b, .pill, .panel-head span, .count";
   function tips(root) {
     (root || document).querySelectorAll(TIP_SEL).forEach((n) => {
-      if (n.children.length || n.classList.contains("has-tip") || n.closest("#pgTerminal")) return;
+      if (n.children.length || n.classList.contains("has-tip")) return;
       const raw = n.textContent.trim(); const k = raw.replace(/[:：]\s*$/, ""); const hit = GL[k] || GL[Object.keys(GL).find((g) => g.toLowerCase() === k.toLowerCase())];
       if (hit && !n.title) { n.title = hit; n.classList.add("has-tip"); }
     });
@@ -72,24 +72,6 @@
     document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { back.remove(); document.removeEventListener("keydown", esc); } });
   }
 
-  // ------------------------------------------------------------ click any symbol -> chart
-  let SYMS = new Set();
-  fetch("/api/watchlist").then((r) => r.json()).then((j) => { SYMS = new Set(j.rows.map((r) => r.symbol)); link(document.body); }).catch(() => {});
-  const SKIP = "INPUT,TEXTAREA,SELECT,OPTION,BUTTON,A,SCRIPT,STYLE,CANVAS,TITLE";
-  function eligible(n) { const p = n.parentElement; return p && !p.closest(SKIP.split(",").join(",")) && !p.closest("#pgTerminal, .gl-back, .modal, #kotakModal, .tm-pop") && !p.classList.contains("sym-link"); }
-  function link(root) {
-    if (!SYMS.size || !root) return;
-    const w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, NodeFilter.SHOW_TEXT, null); const hits = []; let n;
-    if (root.nodeType === 3) { if (SYMS.has(root.nodeValue.trim()) && eligible(root)) hits.push(root); }
-    else while ((n = w.nextNode())) { if (n.nodeValue.length < 14 && SYMS.has(n.nodeValue.trim()) && eligible(n)) hits.push(n); }
-    hits.forEach((t) => { const s = el("span", "sym-link", t.nodeValue); s.dataset.sym = t.nodeValue.trim(); s.title = "Open " + s.dataset.sym + " chart"; t.parentNode.replaceChild(s, t); });
-  }
-  document.addEventListener("click", (e) => { const s = e.target.closest && e.target.closest(".sym-link"); if (!s) return; e.stopPropagation(); openChart(s.dataset.sym); }, true);
-  function openChart(sym) {
-    document.querySelector('.tab[data-tab="terminal"]').click();
-    if (window.Terminal) setTimeout(() => window.Terminal.select(sym), 0);
-  }
-  window.openChart = openChart;
 
   // ------------------------------------------------------------ header chips
   function header() {
@@ -120,8 +102,8 @@
   let t = null;
   const obs = new MutationObserver((muts) => {
     clearTimeout(t); const added = []; muts.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 || n.nodeType === 3) added.push(n); }));
-    t = setTimeout(() => { added.forEach((n) => { try { if (document.contains(n)) { link(n); if (n.nodeType === 1) tips(n); } } catch (_) {} }); header(); }, 200);
+    t = setTimeout(() => { added.forEach((n) => { try { if (document.contains(n)) { if (n.nodeType === 1) tips(n); } } catch (_) {} }); header(); }, 200);
   });
-  function boot() { intros(); header(); tips(); link(document.body); obs.observe(document.body, { childList: true, subtree: true }); movers(); setInterval(movers, 30000); document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTimeout(() => { movers(); tips(); link(document.body); }, 400))); }
+  function boot() { intros(); header(); tips(); obs.observe(document.body, { childList: true, subtree: true }); movers(); setInterval(movers, 30000); document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTimeout(() => { movers(); tips(); }, 400))); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
