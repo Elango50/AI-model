@@ -184,12 +184,10 @@ def _pa_breakout(f, p, _sym):
 
 def _book_frame(f):
     from signals import book_rules as br
-    if "_book" not in f.attrs:
-        b = br.add_indicators(f[["open", "high", "low", "close", "volume"]])
-        b["mode"] = br.mode_series(b)
-        b["liq"] = br.liquid(b)
-        f.attrs["_book"] = b
-    return f.attrs["_book"]
+    b = br.add_indicators(f[["open", "high", "low", "close", "volume"]])
+    b["mode"] = br.mode_series(b)
+    b["liq"] = br.liquid(b)
+    return b
 
 
 def _book_trend(f, p, _sym):
@@ -211,6 +209,93 @@ def _book_dynamic(f, p, _sym):
     t, _ = _book_trend(f, {"vol_mult": 1.5}, _sym)
     r, _ = _book_range(f, p, _sym)
     return t | r, None
+
+
+def _lib_common(f):
+    c = f["close"]
+    v = f["volume"]
+    return c, v, v.rolling(50).mean().shift(1)
+
+
+def _vcp(f, p, _s):
+    c, v, v50 = _lib_common(f)
+    h = f["high"]
+    rng = lambda a, b: (h.rolling(a).max() / f["low"].rolling(a).min() - 1)
+    contract = (rng(10, 0) < rng(30, 0) * 0.6) & (rng(30, 0) < 0.35)
+    stack = (c > f["sma50"]) & (f["sma50"] > f["sma100"]) & (f["sma100"] > f["sma200"])
+    near = c > 0.75 * h.rolling(252, min_periods=120).max()
+    dry = v.rolling(5).mean().shift(1) < v50
+    brk = (c > f["hh10"]) & (v >= 1.4 * v50) & (c.pct_change(60).shift(10) > 0.25)
+    e = contract & stack & near & dry & brk & (f["rs60"] > 0) & f["bench_up"].astype(bool) & f["liquid"]
+    return _arr(e), None
+
+
+def _prox_pullback(f, p, _s):
+    c = f["close"]
+    hi = f["high"].rolling(252, min_periods=120).max()
+    e = (c >= 0.95 * hi.shift(1)) & (f["low"] <= f["ema20"]) & (c > f["ema20"]) & (f["ret5"] < 0) & (c > f["sma50"]) & (f["sma50"] > f["sma200"]) & f["liquid"]
+    return _arr(e), None
+
+
+def _ma_stack(f, p, _s):
+    c = f["close"]
+    e10, e21 = c.ewm(span=10, adjust=False).mean(), c.ewm(span=21, adjust=False).mean()
+    st = (e10 > e21) & (e21 > f["sma50"]) & (f["sma50"] > f["sma200"])
+    e = st & ~st.shift(1, fill_value=False) & f["liquid"] & f["bench_up"].astype(bool)
+    return _arr(e), None
+
+
+def _adx_trend(f, p, _s):
+    from signals import book_rules as br
+    b = br.add_indicators(f[["open", "high", "low", "close", "volume"]])
+    e = (b["adx"] > 25) & (b["adx_slope"] > 0) & (b["pdi"] > b["mdi"]) & (b["close"] > b["sma50"]) & (b["pdi"].shift(1) <= b["mdi"].shift(1)) & f["liquid"]
+    return _arr(e), None
+
+
+def _multi_period(f, p, _s):
+    c = f["close"]
+    pos = (c.pct_change(63) > 0) & (c.pct_change(126) > 0) & (c.pct_change(252) > 0)
+    e = pos & (f["rs60"] > p["rs"]) & (c > f["hh20"]) & (c > f["sma50"]) & f["liquid"]
+    return _arr(e), None
+
+
+def _frog(f, p, _s):
+    c = f["close"]
+    r = c.pct_change()
+    smooth = (r > 0).rolling(126).mean() - (r < 0).rolling(126).mean()          # information discreteness proxy
+    e = (c.pct_change(126) > 0.15) & (smooth > 0.08) & (c > f["hh20"]) & (c > f["sma50"]) & f["liquid"]
+    return _arr(e), None
+
+
+def _vw_trend(f, p, _s):
+    c, v = f["close"], f["volume"]
+    vwap21 = (c * v).rolling(21).sum() / v.rolling(21).sum()
+    e = (c > vwap21) & (c.shift(1) <= vwap21.shift(1)) & (c > f["sma50"]) & (f["sma50"] > f["sma200"]) & f["liquid"]
+    return _arr(e), None
+
+
+def _roc_breakout(f, p, _s):
+    c = f["close"]
+    roc = c.pct_change(20)
+    e = (roc > 0.10) & (roc.shift(1) <= 0.10) & (c > f["hh20"]) & (c > f["sma50"]) & f["liquid"]
+    return _arr(e), None
+
+
+def _trend_template(f, p, _s):
+    c = f["close"]
+    hi, lo = f["high"].rolling(252, min_periods=120).max(), f["low"].rolling(252, min_periods=120).min()
+    tt = ((c > f["sma50"]) & (f["sma50"] > f["sma100"]) & (f["sma100"] > f["sma200"]) & (f["sma200"] > f["sma200"].shift(21))
+          & (c >= 1.3 * lo) & (c >= 0.75 * hi) & (f["rs60"] > 0))
+    e = tt & ~tt.shift(1, fill_value=False) & f["liquid"]
+    return _arr(e), None
+
+
+def _qulla(f, p, _s):
+    c = f["close"]
+    prior = c.pct_change(40).shift(10) > 0.30
+    tight = (f["high"].rolling(8).max() / f["low"].rolling(8).min() - 1) < 0.10
+    e = prior & tight.shift(1, fill_value=False) & (c > f["hh10"]) & (f["vol_ratio"] >= 1.5) & (c > f["sma50"]) & f["liquid"]
+    return _arr(e), None
 
 
 def _grid(**axes) -> list[dict]:
@@ -241,6 +326,16 @@ STRATEGIES: list[Strategy] = [
              "Book range entry: ADX<=20-25 sideways, at 40d support, stochastic cross-up from oversold, RSI<45"),
     Strategy("book_dynamic", "swing", _grid(stop_atr=[2.0], rr=[2.0], maxhold=[10]), _book_dynamic,
              "Book playbook switching trend/range by ADX, only when NIFTY net-long"),
+    Strategy("lib_vcp", "swing", _grid(stop_atr=[1.5, 2.5], rr=[2.0, 4.0], maxhold=[15]), _vcp, "Minervini VCP: contracting ranges, volume dry-up, pivot breakout on volume"),
+    Strategy("lib_prox_pullback", "swing", _grid(stop_atr=[2.0], rr=[2.0, 3.0], maxhold=[10]), _prox_pullback, "Pullback to EMA20 while within 5% of 52w high"),
+    Strategy("lib_ma_stack", "swing", _grid(stop_atr=[2.0, 3.0], rr=[3.0], maxhold=[15]), _ma_stack, "EMA10>EMA21>SMA50>SMA200 fresh alignment"),
+    Strategy("lib_adx_trend", "swing", _grid(stop_atr=[2.0, 3.0], rr=[3.0], maxhold=[15]), _adx_trend, "ADX>25 rising with fresh +DI/-DI cross"),
+    Strategy("lib_multi_period", "swing", _grid(rs=[0.0, 0.05], stop_atr=[2.5], rr=[3.0], maxhold=[15]), _multi_period, "3/6/12m returns all positive + 20d breakout"),
+    Strategy("lib_frog", "swing", _grid(stop_atr=[2.5], rr=[3.0], maxhold=[15]), _frog, "Smooth (frog-in-the-pan) momentum + breakout"),
+    Strategy("lib_vw_trend", "swing", _grid(stop_atr=[2.0], rr=[2.0, 3.0], maxhold=[10]), _vw_trend, "Close crosses above 21d VWAP in uptrend"),
+    Strategy("lib_roc_breakout", "swing", _grid(stop_atr=[2.0, 3.0], rr=[3.0], maxhold=[10]), _roc_breakout, "20d ROC crosses 10% with 20d breakout"),
+    Strategy("lib_trend_template", "swing", _grid(stop_atr=[2.5], rr=[3.0], maxhold=[15]), _trend_template, "Minervini trend template, first day passing"),
+    Strategy("lib_qullamaggie", "swing", _grid(stop_atr=[1.5, 2.5], rr=[3.0], maxhold=[10]), _qulla, "Prior 30% leg, tight base, breakout on volume"),
     Strategy("placebo_random", "swing", _grid(prob=[0.02], stop_atr=[2.0], rr=[2.0], maxhold=[10]), _placebo,
              "Random entries (validator sanity check: this MUST be rejected)"),
 ]
