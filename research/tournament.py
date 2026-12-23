@@ -64,7 +64,10 @@ def run(years: int, refresh: bool, max_pos: int, notional: float) -> dict:
             by_strategy.setdefault(st.name, []).append(cid)
         print(f"  {st.name}: {len(st.grid)} configs, {sum(len(cfg_trades[c]) for c in by_strategy[st.name])} trades")
 
-    n_trials = len(cfg_trades)
+    from . import trials as _trials
+    own_trials = len(cfg_trades)
+    _trials.register("swing_tournament", own_trials)
+    n_trials = own_trials + _trials.others()   # cumulative: every study in the project counts toward multiple testing
     sharpes = np.array([equity_stats(s)["sharpe"] / np.sqrt(252) for s in cfg_daily.values()])
     sr_var = float(np.var(sharpes, ddof=1)) if len(sharpes) > 2 else 1e-4
 
@@ -103,7 +106,8 @@ def run(years: int, refresh: bool, max_pos: int, notional: float) -> dict:
            "data_range": [str(start.date()), str(end.date())], "symbols": len(feats),
            "round_trip_cost_pct": round(cost.total_fraction() * 100, 4), "gate": GATE,
            "n_trials": n_trials, "benchmark_buy_hold": bh,
-           "caveats": ["Universe = CURRENT Nifty-100 constituents (survivorship bias flatters results).",
+           "caveats": ["Universe = CURRENT Nifty-100 constituents. Survivorship is large: the same momentum rule fell from 27% to 4.6% CAGR on point-in-time members (research/pit_momentum.py).",
+                       f"n_trials is cumulative across the project ({own_trials} tournament configs + {n_trials - own_trials} from other studies).",
                        "Daily bars only; stops assumed to fill at stop price (gaps handled at open).",
                        "Long-only delivery; costs from research/costs.py - verify against your Kotak plan."],
            "strategies": results}

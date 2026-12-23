@@ -17,8 +17,11 @@ Absolute-momentum cash rule (cash if Nifty 12m return <= 6%) hurt: 11.7% vs 25.5
 ## Intraday ML
 Full-year 5-minute data, 246 sessions, 14,222 setups: out-of-sample AUC 0.50, filtered expectancy negative, all promotion checks failed. 70% of trades end at the forced flat, under 3% reach target. A stop/target grid on the full year was negative for every variant (about -0.075R). An earlier +0.066R result on 62 sessions was a small-sample artifact. Lesson: short samples manufacture edges; always re-test on the longest data available.
 
-## Market-regime lesson (HYPOTHESES, not yet tested on point-in-time data)
-Candidate risk ideas: (1) hold less when the benchmark trend is down, (2) size by risk (ATR stop distance), (3) keep costs low (fewer round trips). These might reduce drawdown; none has been shown to raise expected return, and the market filter has not been tested on the survivorship-corrected basket. The dual-momentum test used a 12-month cash rule and it hurt.
+## Market filter and volatility targeting (pre-registered, 8 variants, PIT Nifty 100 basket, 2017-06 to 2026-12)
+Equal-weight point-in-time basket always invested: 13.0% CAGR, Sharpe 0.81, max drawdown -39% (2023+: 14.5%, Sharpe 1.01). Nifty index: 10.9%, Sharpe 0.71, drawdown -38%.
+Trend filter (hold only when Nifty > 200-day average, else cash at 0%): basket 5.1% CAGR, Sharpe 0.48, drawdown -33%; index 5.5%, Sharpe 0.54, drawdown -21%. Volatility targeting (12%): basket 7.7%, Sharpe 0.68, drawdown -26%. Both: 3.0%, Sharpe 0.34.
+Placebo: shuffling the filter's on/off timing in 21-day blocks (same 72% invested) gave mean Sharpe 0.46 vs the real filter's 0.48, so the timing carries no information. Filters cut drawdown only by cutting exposure and give up more return than risk. Cash at 0% is conservative; a liquid fund yield would help the filtered variants somewhat but not reverse the ranking.
+Lesson: no filter improved risk-adjusted return. The best tested option is simply the broad basket held through drawdowns; any filter is a drawdown-comfort choice, not an edge. Delisted former members lack prices, so the basket figure is still flattered.
 
 ## Process lessons
 - Pre-register parameters and test on a hold-out; report all variants tried (multiple-testing penalty).

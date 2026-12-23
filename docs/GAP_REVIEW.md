@@ -22,3 +22,18 @@ Reviewer stance: "would I put money behind this?" Findings, what was fixed, and 
 6. **No live slippage tracking** (planned vs actual fill) until live fills exist.
 7. **FII/DII and results-quality data** are not wired (context layer is shadow only).
 8. Legacy engine and `cockpit.duckdb` removed (done); GitHub CI never executed.
+
+## Update 2026-12-23 (design review pass)
+| Gap | Status |
+|---|---|
+| Design doc stale (v2 funnel, survivor-biased numbers) | Rewritten as v3 (`docs/ARCHITECTURE.md`). |
+| Trial count too low for deflated Sharpe | Fixed: cumulative `research/trials.py`; tournament uses it. |
+| Survivorship only quantified in a script | `research/pit.py` shared loader; v3 states survivor-universe results are unconfirmed; tournament caveat updated. Still open: PIT OHLC for delisted names. |
+| Exit design (S6) unsupported | Tested (analog + fixed grids): worse than holding. Demoted to risk cap. |
+| No forward scoreboard vs baselines | Added `ops/scoreboard.py` + `/api/scoreboard` with frozen success bar. Suggestion logging already existed. UI panel not wired yet. |
+| Market-filter hypothesis untested | Tested on PIT basket: no risk-adjusted benefit; timing equals placebo. |
+| Tax in paper P&L | Already present (`research/tax.py`, `/api/performance`). |
+| CI | Workflow exists; never executed on GitHub (cannot verify from here). |
+| Broker CNC/AMO + overnight stop untested | Open: needs a real 1-share run by the owner (checklist in RUNBOOK). |
+| Secrets in plaintext `.env`; no keyring | Open. |
+| Local LLM analyst unvalidated | Contract defined (v3 section 5); not built. |

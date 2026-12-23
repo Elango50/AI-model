@@ -31,7 +31,14 @@ engine CRITICAL events). Without them events still go to `logs/app.jsonl` (JSON 
 
 ## First live swing trade checklist (never skipped)
 CNC/AMO order fields and the holdings reconciler are written to Kotak's documented contract but have NOT been exercised against the live
-broker. With a promoted strategy, trade 1 share: entry fill -> stop placed -> cancel -> exit, and confirm each in the Kotak order book.
+broker. Do this smoke test BEFORE any live use (it checks the broker plumbing, not profitability), in MANUAL mode, 1 share of a liquid stock:
+1. Market open, Kotak connected, feed KOTAK and fresh, live orders armed deliberately.
+2. CNC limit entry -> confirm fill in the Kotak order book and in the local ledger (qty, price).
+3. Protective stop placed at the broker -> confirm it appears as an open SL order.
+4. Place an AMO entry after hours -> confirm it is accepted, then cancel it and confirm the cancel.
+5. Exit manually -> confirm the SL order is cancelled and positions/holdings reconcile with `/api/swing/positions`.
+6. Record planned vs actual fill price (slippage) and charges vs the cost model.
+Stop and disarm if any step is unclear. Rule: promotion needs the forward scoreboard (`/api/scoreboard`) bar, not just this test.
 
 ## Known limitations
 - No swing strategy is promoted yet, so LIVE swing and AUTO are intentionally unavailable.

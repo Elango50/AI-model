@@ -1,0 +1,189 @@
+{
+ "basket": {
+  "all": {
+   "cagr": 0.1303,
+   "sharpe": 0.8101,
+   "max_dd": -0.3947,
+   "total_ret": 2.1548
+  },
+  "holdout_2023+": {
+   "cagr": 0.1452,
+   "sharpe": 1.0113,
+   "max_dd": -0.2153,
+   "total_ret": 0.695
+  },
+  "pre_2023": {
+   "cagr": 0.1199,
+   "sharpe": 0.7068,
+   "max_dd": -0.3947,
+   "total_ret": 0.8613
+  }
+ },
+ "basket+trend": {
+  "all": {
+   "cagr": 0.051,
+   "sharpe": 0.478,
+   "max_dd": -0.3327,
+   "total_ret": 0.5948
+  },
+  "holdout_2023+": {
+   "cagr": 0.0867,
+   "sharpe": 0.8187,
+   "max_dd": -0.1986,
+   "total_ret": 0.3822
+  },
+  "pre_2023": {
+   "cagr": 0.0264,
+   "sharpe": 0.2705,
+   "max_dd": -0.3327,
+   "total_ret": 0.1538
+  }
+ },
+ "basket+vol": {
+  "all": {
+   "cagr": 0.0774,
+   "sharpe": 0.6762,
+   "max_dd": -0.2582,
+   "total_ret": 1.0114
+  },
+  "holdout_2023+": {
+   "cagr": 0.0828,
+   "sharpe": 0.7383,
+   "max_dd": -0.1971,
+   "total_ret": 0.3628
+  },
+  "pre_2023": {
+   "cagr": 0.0736,
+   "sharpe": 0.6349,
+   "max_dd": -0.2582,
+   "total_ret": 0.4759
+  }
+ },
+ "basket+trend+vol": {
+  "all": {
+   "cagr": 0.0296,
+   "sharpe": 0.3405,
+   "max_dd": -0.2974,
+   "total_ret": 0.3143
+  },
+  "holdout_2023+": {
+   "cagr": 0.0593,
+   "sharpe": 0.6518,
+   "max_dd": -0.175,
+   "total_ret": 0.2514
+  },
+  "pre_2023": {
+   "cagr": 0.009,
+   "sharpe": 0.138,
+   "max_dd": -0.2974,
+   "total_ret": 0.0502
+  }
+ },
+ "index": {
+  "all": {
+   "cagr": 0.1087,
+   "sharpe": 0.7106,
+   "max_dd": -0.3844,
+   "total_ret": 1.6327
+  },
+  "holdout_2023+": {
+   "cagr": 0.0901,
+   "sharpe": 0.7378,
+   "max_dd": -0.1577,
+   "total_ret": 0.399
+  },
+  "pre_2023": {
+   "cagr": 0.1222,
+   "sharpe": 0.7135,
+   "max_dd": -0.3844,
+   "total_ret": 0.8818
+  }
+ },
+ "index+trend": {
+  "all": {
+   "cagr": 0.0545,
+   "sharpe": 0.5372,
+   "max_dd": -0.2074,
+   "total_ret": 0.6451
+  },
+  "holdout_2023+": {
+   "cagr": 0.0464,
+   "sharpe": 0.5159,
+   "max_dd": -0.1731,
+   "total_ret": 0.1929
+  },
+  "pre_2023": {
+   "cagr": 0.0604,
+   "sharpe": 0.5535,
+   "max_dd": -0.2047,
+   "total_ret": 0.3791
+  }
+ },
+ "index+vol": {
+  "all": {
+   "cagr": 0.0767,
+   "sharpe": 0.6945,
+   "max_dd": -0.1974,
+   "total_ret": 0.9988
+  },
+  "holdout_2023+": {
+   "cagr": 0.0538,
+   "sharpe": 0.5244,
+   "max_dd": -0.1856,
+   "total_ret": 0.2263
+  },
+  "pre_2023": {
+   "cagr": 0.0932,
+   "sharpe": 0.8084,
+   "max_dd": -0.1974,
+   "total_ret": 0.63
+  }
+ },
+ "index+trend+vol": {
+  "all": {
+   "cagr": 0.0388,
+   "sharpe": 0.4537,
+   "max_dd": -0.1843,
+   "total_ret": 0.4295
+  },
+  "holdout_2023+": {
+   "cagr": 0.0295,
+   "sharpe": 0.3746,
+   "max_dd": -0.1669,
+   "total_ret": 0.1199
+  },
+  "pre_2023": {
+   "cagr": 0.0455,
+   "sharpe": 0.5052,
+   "max_dd": -0.1684,
+   "total_ret": 0.2764
+  }
+ },
+ "placebo_trend_timing_basket": {
+  "duty_cycle": 0.722,
+  "real_sharpe": 0.478,
+  "placebo_sharpe_mean": 0.464,
+  "placebo_sharpe_p95": 0.785,
+  "real_maxdd": -0.3327,
+  "placebo_maxdd_mean": -0.338,
+  "placebo_maxdd_p5": -0.497,
+  "placebo_cagr_mean": 0.053
+ },
+ "basket_gross_of_costs": {
+  "cagr": 0.1309,
+  "sharpe": 0.8131,
+  "max_dd": -0.3941,
+  "total_ret": 2.1703
+ },
+ "meta": {
+  "start": "2017-06-01",
+  "holdout": "2023-01-01",
+  "target_vol": 0.12,
+  "cost_one_way": {
+   "basket": 0.002,
+   "index": 0.0005
+  },
+  "cash_return": 0.0,
+  "caveat": "delisted/merged former members lack prices -> basket still flattered; trend/vol rules fixed before running"
+ }
+}

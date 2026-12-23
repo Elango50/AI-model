@@ -1,84 +1,52 @@
-# Trading system design v2: AI/ML decision funnel (Intraday + Swing)
+# Trading system design v3: evidence-first decision support (Intraday + Swing)
 
-Status: design + validated prototypes (see Evidence). Nothing here is cleared for live money until a strategy passes
-the promotion gate in `research/validation.py`.
+Status: v3 supersedes v2 (the 10-stage "find the edge" funnel). Everything below follows from measured results.
+Nothing is cleared for live money until a strategy passes the promotion gate AND the forward scoreboard.
 
-## 1. What the evidence says (drives the design)
-| Finding | Number | Design consequence |
+## 1. What the evidence says (all net of cost; details in `knowledge/lessons.md` and `models/*.json`)
+| Finding | Number | Consequence |
 |---|---|---|
-| Simple daily rules (breakout, pullback, mean-reversion) after 0.40% round-trip cost | 0.03R best, DSR ~0.01, same as random placebo | Rules only generate CANDIDATES. They are not the edge. |
-| Hand-written "senior trader" breakout screen | -0.12R (worse than taking every breakout, -0.11R) | Do not rely on eyeballed filters; learn quality from data. |
-| ML false-breakout classifier (pre-trade) | OOS AUC 0.656 every year; false rate 26% accepted vs 47% rejected | Event-quality ML is the one layer with a real, stable signal. Keep it. |
-| Filtering false breakouts alone | expectancy -0.11R -> -0.00R (cost ~0.1-0.15R/trade) | Avoiding false breakouts is necessary, not sufficient: need better stock selection and exit definition. |
-| Cross-sectional ML ranker (top-10, weekly) | rank IC 0.012; excess vs universe +0.24%/5d (t=2.45); CAGR 10.7%, Sharpe 0.56, maxDD -27% vs NIFTY buy&hold 12.6% / -38% | Real but weak and partly market-regime timing (top features: VIX, breadth). Use as a SCREEN/prior, not a trade trigger. |
-| Intraday ML (existing) | OOS AUC 0.50, 60 sessions only | Blocked by data. Needs Kotak historical 5m backfill (years) before any conclusion. |
+| 20 swing strategies, 10y walk-forward, 0.40% round trip | all REJECTED; best +0.13R, fails DSR/folds | Rules are hypotheses, never signals. |
+| Survivorship | momentum 27% CAGR on today's members -> 4.6% on point-in-time members | Any result on current constituents is inflated. Use `research/pit.py`. |
+| Earlier "false-breakout AUC 0.656" and "ranker IC 0.012" | measured on survivor universe | Treat as UNCONFIRMED until re-run on PIT data. |
+| Intraday ML, full year (246 sessions, 14k setups) | AUC 0.50; every stop/target variant negative | Intraday stays RESEARCH_ONLY / MANUAL. |
+| Analog engine (kNN similar situations), PIT, 2019-26 | rank IC 0.010; top decile = all members; no calibration | Similarity does not forecast direction. |
+| Stops/targets from past excursions (S6 in v2) | worse than holding 10 days (hold-out -0.30% vs +0.16%) | Exits only cap risk; they are not alpha. S6 is demoted to "risk cap". |
+| Market trend filter / vol targeting on equal-weight PIT basket | Sharpe 0.81 -> 0.48 / 0.68; timing = random (placebo 0.46) | No filter adds risk-adjusted return. Optional comfort setting only. |
+| Equal-weight PIT basket, always invested | 13.0% CAGR, Sharpe 0.81, DD -39% (basket still flattered: delisted names missing) | Best tested baseline. Everything must beat it. |
+| SEBI studies | ~91-93% of retail derivatives traders lose | Base rate for discretionary trading is poor. |
 
-Cost is the binding constraint: ~0.4% CNC / ~0.15% MIS per round trip. Every layer must be judged net of cost.
+## 2. Product definition (what this system is)
+A decision-support and discipline tool, not a signal generator:
+1. **Baseline:** the broad equal-weight basket is the default answer and the benchmark for every idea.
+2. **Ideas** (swing breakout/pullback candidates) are shown as *hypotheses* with base rates, costs and the evidence status; the
+   suggestion engine may only graduate on the forward scoreboard (section 4).
+3. **Risk layer** that does work regardless of edge: position sizing from stop distance, liquidity cap, portfolio heat, sector and
+   drawdown locks, cost/tax gate, data-quality gate, corporate-action/news veto, audit trail, kill switch.
+4. **Local analyst (optional, advisory):** retrieves cited knowledge (`knowledge/`), reads analog outcome *spreads* for risk
+   context, explains the card. Contract in section 5.
 
-## 2. The funnel (same skeleton for both horizons; different data, features and horizon)
-```
- S0 DATA + QUALITY      adjusted OHLCV, corp-action checks, point-in-time universe, global series (SPX, NIKKEI, HSI,
-                        DXY, Brent, US10Y, USDINR, India VIX), FII/DII (live provider), results calendar
-   |
- S1 MARKET DIRECTION    regime model -> P(up/down/chop) + risk scale.  "Always trade with the market":
-   |                    LONG only in up-regime; SHORT (intraday only) only in down-regime; chop => stand aside or half size
- S2 STOCK SCREEN        swing   : cross-sectional LightGBM ranker (rank-normalised features, purged WF) -> top decile
-   |                    intraday: pre-market "stocks in play" ranker (gap, overnight news, ATR expansion, sector/global cue)
- S3 SETUP CANDIDATES    rules only propose events: swing  = breakout of tested resistance / trend pullback
-   |                                              intraday = ORB / VWAP reclaim / momentum
- S4 EVENT QUALITY       meta-label classifier P(win net of cost) + false-breakout classifier P(false); calibrated
-   |                    (isotonic); conformal abstain when uncertain; cutoffs fitted on train data only
- S5 ENTRY DEFINITION    chosen BEFORE the order: breakout-confirm vs retest-limit; limit = level +/- k*ATR; max-chase
-   |
- S6 EXIT DEFINITION     pre-committed bracket at entry (no discretionary management): stop = structure or MAE-q80 model,
-   |                    target = MFE-q50/q75 model, time stop. Broker-side protective stop placed with the entry.
- S7 SIZING              fractional Kelly from calibrated p and payoff, capped by per-trade risk, portfolio heat, sector
-   |
- S8 LIVE CONTEXT        news sentiment (FinBERT/LLM), earnings proximity, FII/DII, global cues => VETO / size multiplier only.
-   |                    UNVALIDATED (no point-in-time history): runs in SHADOW first, logged, promoted only on live evidence
- S9 EXECUTION           idempotent order state machine (Kotak), MANUAL <-> AUTO toggle per tab
-   |
- S10 LEARN + MONITOR    drift (PSI), live-vs-backtest slippage, champion/challenger retrain, auto-demote to PAPER,
-                        bandit allocation across PROMOTED strategies (capped)
-```
+## 3. Validation (unchanged gate + two fixes)
+Purged walk-forward, net of cost, DSR >= 0.90, PBO <= 0.5, >= 60% positive folds, bootstrap p5 > 0, survives +50% costs, placebo must fail.
+Fixes in v3: (a) `n_trials` is now **cumulative across the project** (`research/trials.py`, `models/trial_ledger.json`) so
+later studies are penalised for everything tried before; (b) new work must use point-in-time membership (`research/pit.py`).
+The tournament itself still runs on current constituents (needs OHLC for delisted names, which Yahoo does not serve) and says so in its caveats.
 
-## 3. Technique selection (use the simplest tool that has shown signal)
-| Job | Technique | Why / status |
-|---|---|---|
-| Regime / market direction | LightGBM classifier on index trend, breadth, VIX, SPX, DXY, crude (+ optional 3-state HMM as a feature) | Cheap, explainable; breadth/VIX already dominate the ranker. |
-| Stock screening | LightGBM regression/LambdaRank on forward excess return, per-date rank-normalised features | Prototyped: IC 0.012, t=2.45 excess. Weak -> use as prior. |
-| Event quality / false breakout | LightGBM binary + isotonic calibration + conformal abstain | Proven AUC 0.656. Triple-barrier labels, purged CV, embargo. |
-| Entry style | Small classifier: breakout-confirm vs retest outcome, or rule chosen by regime | To build; label from realised net R by style. |
-| Exit levels | LightGBM quantile regression: MAE q80 -> stop, MFE q50/q75 -> target (already coded for intraday in `engines/triple_barrier_ml.py`) | Pre-committed at entry. Trailing allowed only if separately validated. |
-| Position size | Fractional Kelly on calibrated p; shrink by model uncertainty | Prevents ML noise from becoming size. |
-| News / sentiment | FinBERT-class model or local LLM -> score + event tags (results, regulatory, M&A, fraud) | Live veto only; cannot be backtested. Never on the tick path. |
-| Pattern similarity | `stumpy` matrix-profile / `chronos` forecasts as FEATURES, not signals | Already in repo; keep as optional features, test incremental AUC. |
-| Strategy allocation | Thompson-sampling bandit with caps and a floor | Only over PROMOTED strategies; avoids chasing noise. |
-| Not used | Deep nets / RL on 100 stocks x ~2.5k days; LLM price prediction | Overfit risk with this sample size; no evidence they add edge. |
+## 4. Forward evidence loop (the only route to live)
+Every suggestion, taken or not, is logged and resolved (`ops/outcomes.py`, `suggestion_log`). `ops/scoreboard.py` (`/api/scoreboard`)
+scores resolved triggered suggestions against equal-weight universe and random same-size picks over the same dates.
+**Frozen bar:** >= 100 resolved, paired t >= 2 vs equal-weight, mean above random p95. Until then status is COLLECTING/NOT_BETTER and
+live swing + AUTO remain blocked by `execution/modes.py`.
 
-## 4. Swing (CNC, 2-10 days, daily bars, ~10y history)
-- S1 regime: NIFTY trend/breadth/VIX + overnight SPX; no new longs when regime is down.
-- S2: ranker top decile, plus liquidity (>=INR 5 cr 20d turnover), results-in-next-3-days exclusion (live).
-- S3: price-action candidates: close beyond a >=2x-tested resistance by >=0.25 ATR with strong close/volume, or pullback to rising EMA20.
-- S4: false-breakout + P(win) classifiers decide; rules are inputs, not gates.
-- S5/S6: breakout-confirm at next open (limit, max-chase) or retest limit at the level; stop below structure; target from MFE quantile; 10-day time stop; GTT/SL order at broker.
-- Gap risk: overnight sizing uses worst-gap quantile of the stock, not just ATR.
+## 5. Local analyst contract (to build only after owner approval)
+- Output is JSON validated by code: every price/number must come from a tool result (indicators, analog spreads, cost gate, risk gate); free text cannot introduce prices.
+- Must state: base rate (equal-weight, random), evidence status of the idea, costs, worst-case loss, and abstain by default.
+- Cannot place, modify or cancel orders; cannot change limits or modes. Cannot be back-tested (training-data contamination), so it is judged only by the forward scoreboard.
+- Retrieval is keyword (BM25); no claim from a retrieved source is treated as evidence of edge.
 
-## 5. Intraday (MIS, 5m bars)
-- S0 blocker: only 60 sessions in yfinance. Plan: Kotak `historical_data` backfill + nightly recording of own 5m bars to build years of history; models stay PAPER until then.
-- S1: NIFTY 5m trend vs VWAP + opening drive + SPX/Asia overnight cue; trade WITH index direction only.
-- S2: 08:30 stocks-in-play ranker (gap %, overnight news score, prior-day range expansion, sector strength, RVOL pre-open).
-- S3: ORB / VWAP reclaim / momentum events.
-- S4: false-breakout classifier on 5m features (breakout margin/ATR, bar strength, RVOL, time of day, ORB width, index alignment, spread proxy); only high-quality events pass.
-- S5/S6: limit entry inside max-chase; MAE/MFE quantile bracket; hard flat 15:00; daily loss lock.
+## 6. Intraday
+Data blocker resolved (365 days of Kotak 5m in `data/market_data.duckdb`); result negative. Stay MANUAL, paper only, hard flat 15:00, daily loss lock.
 
-## 6. Validation gate (unchanged, applies to every layer)
-Purged + embargoed walk-forward, net of CNC/MIS cost, deflated Sharpe >=0.90 with the true trial count, PBO <=0.5, >=60%
-positive folds, bootstrap 5th-percentile trade return >0, survives +50% costs, placebo must fail. A model that only
-improves AUC but not net expectancy does not ship.
-
-## 7. Build order
-1. Regime model (S1) + wire real SPX/VIX gate. 2. Combine ranker (S2) + false-breakout (S4) + quantile exits (S6) into one
-swing pipeline and run it through the gate. 3. Kotak intraday history backfill, then repeat for intraday. 4. Live context
-layer in shadow mode. 5. Execution state machine, Intraday/Swing tabs, AUTO toggle, auth, monitoring.
-Known data caveats: current-constituent universe (survivorship bias), yfinance adjusted data quality, costs assumed.
+## 7. Open items (owner / environment dependent)
+Kotak CNC/AMO + protective-stop smoke test with 1 share (checklist in `docs/RUNBOOK.md`); static-IP and SEBI retail-algo rule check for the broker;
+FII/DII and results-quality data; keyring for secrets; CI run on GitHub (workflow exists); point-in-time OHLC for delisted names.

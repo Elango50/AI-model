@@ -1,0 +1,14 @@
+{
+ "analog_engine": 6,
+ "basket_filter": 8,
+ "dual_momentum": 4,
+ "false_breakout": 40,
+ "gap_model": 8,
+ "intraday_stop_target_grid": 12,
+ "intraday_tb_ml": 6,
+ "ma_stack_retest": 12,
+ "pit_momentum": 3,
+ "portfolio_v2": 12,
+ "swing_tournament": 62,
+ "xsec_rank_and_feature_lab": 20
+}

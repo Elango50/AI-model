@@ -524,6 +524,15 @@ def _read_json(path: Path) -> dict:
         return {}
 
 
+@app.get("/api/scoreboard")
+async def scoreboard() -> dict[str, Any]:
+    """Forward evidence: resolved suggestions vs equal-weight and random baselines (frozen success bar)."""
+    from ops import scoreboard as sb
+    from research.data import load_daily
+    from research.universe import swing_symbols
+    return sb.compute(store, load_daily(swing_symbols()))
+
+
 @app.get("/api/performance")
 async def performance() -> dict[str, Any]:
     """Closed swing-book analytics: equity curve, drawdown, expectancy, by-exit-reason."""
