@@ -68,18 +68,21 @@ class MarketDataBars:
         if not p.exists():
             return pd.DataFrame()
         with market_db_conn(p, read_only=True) as con:
-            df = con.execute(
-                """
-                WITH d AS (
-                    SELECT symbol, trade_date, arg_max(close, candle_close_ist) AS day_close FROM bars_5m GROUP BY 1, 2
-                ), p AS (
-                    SELECT symbol, trade_date, LAG(day_close) OVER (PARTITION BY symbol ORDER BY trade_date) AS prev_close FROM d
-                )
-                SELECT b.trade_date, b.candle_close_ist AS ts, b.symbol, b.open, b.high, b.low, b.close, b.volume, p.prev_close
-                FROM bars_5m b JOIN p USING (symbol, trade_date)
-                ORDER BY b.trade_date, b.symbol, ts
-                """
+            raw = con.execute(
+                """SELECT trade_date, candle_close_ist AS ts, symbol, open, high, low, close, volume FROM bars_5m
+                   ORDER BY symbol, candle_close_ist"""
             ).df()
+        if raw.empty:
+            return raw
+        from core.splits import adjust_splits
+        from signals import corp_actions
+        parts = []
+        for sym, g in raw.groupby("symbol", sort=False):            # remove split/bonus steps so features and labels are continuous
+            g = adjust_splits(g.reset_index(drop=True), corp_actions.split_map(str(sym)))
+            close_by_day = g.groupby("trade_date")["close"].last()
+            g = g.assign(prev_close=g["trade_date"].map(close_by_day.shift(1)))
+            parts.append(g)
+        df = pd.concat(parts, ignore_index=True).dropna(subset=["prev_close"]).sort_values(["trade_date", "symbol", "ts"]).reset_index(drop=True)
         return df
 
     def close(self) -> None:

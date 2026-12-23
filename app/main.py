@@ -50,9 +50,14 @@ sync_mgr = SyncManager(store, build_steps(
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     engine.start()
+    from ops import corp_watch
+    import os
+    watcher = None if os.getenv("PYTEST_CURRENT_TEST") else asyncio.create_task(corp_watch.loop(lambda: list(engine.symbols), lambda: [p["symbol"] for p in book.active()]))
     try:
         yield
     finally:
+        if watcher:
+            watcher.cancel()
         engine.shutdown()
 
 

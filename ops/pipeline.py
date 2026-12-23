@@ -50,16 +50,19 @@ def build_steps(store: Store, book: SwingBook, broker_getter: Callable[[], Any],
         if opts.get("full_refresh"):
             a, b = refresh_daily(symbols, 10), refresh_extras(10)
             return f"FULL refresh: {a['rows']} rows, {a['symbols']} symbols to {a['last']}; extras {b}"
-        return f"incremental: {refresh_recent(symbols)}"
+        out = f"incremental: {refresh_recent(symbols)}"
+        try:
+            from research.gapfill import fill_gaps
+            g = fill_gaps()
+            if g["stocks_filled"] or g["index_filled"]:
+                out += f"; filled Yahoo gaps: {g['stocks_filled']} stock bars + {g['index_filled']} index bars ({', '.join(g['dates'])})"
+        except Exception as e:                       # a gap-fill failure must not fail the sync
+            out += f"; gap-fill skipped ({type(e).__name__})"
+        return out
 
     def corporate(opts):
-        from signals import corp_actions
-        res = corp_actions.refresh(symbols, progress=opts["_progress"])
-        held = {p["symbol"] for p in book.active()}
-        for sym in sorted(held):
-            st = corp_actions.status(sym)
-            if st["block"] or st["caution"]:
-                alerts.send(f"corp_{sym}_{(st['events'] or [{'ex_date': 'news'}])[0].get('ex_date')}", f"{sym}: " + "; ".join(st["reasons"] or st["notes"]), severity="WARN", min_interval=86400)
+        from . import corp_watch
+        res = corp_watch.run_once(symbols, [p["symbol"] for p in book.active()], opts["_progress"])
         return f"{res['symbols']} symbols; {res['with_events']} with recent splits/bonuses; {res['flagged_news']} with corporate-action news"
 
     def retrain(opts):

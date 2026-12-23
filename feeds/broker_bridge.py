@@ -484,7 +484,7 @@ class KotakNeoV3Bridge:
     def holdings(self) -> list[dict[str, Any]]:
         if not self.client or not self.connected:
             return []
-        r = self.client.holdings()
+        r = self._read(self.client.holdings, "holdings")
         return (r.get("data") if isinstance(r, dict) else r) or []
 
     @staticmethod
@@ -622,16 +622,45 @@ class KotakNeoV3Bridge:
                 self.last_error = f"watchdog: {type(e).__name__}: {e}"
 
     # ------------------------------------------------------------------ read-only REST
+    @staticmethod
+    def _session_dead(r: Any) -> bool:
+        t = str(r).lower()
+        return any(k in t for k in ("1037", "invalid session", "session expired", "session has expired", "unauthorized", "401"))
+
+    def _read(self, fn: Callable[[], Any], step: str, *, attempts: int = 3, sleep: Callable[[float], None] = time.sleep) -> Any:
+        """Retry a READ-ONLY broker call with backoff on rate limits and transient errors. Never used for orders
+        (a blind retry of an order could double-fill). If the session has expired the bridge is marked disconnected,
+        so live orders are refused and the UI asks for a fresh login instead of silently showing stale data."""
+        last: Any = None
+        for i in range(attempts):
+            try:
+                r = fn()
+            except Exception as e:
+                r = e
+            if not isinstance(r, Exception) and not self._rate_limited(r) and not self._session_dead(r):
+                return r
+            last = r
+            if self._session_dead(r):
+                self.connected = False
+                self.live_orders_armed = False
+                self.last_error = f"{step}: Kotak session expired — log in again"
+                raise RuntimeError(self.last_error)
+            sleep(0.8 * (2 ** i) + random.random() * 0.3)
+        self.last_error = f"{step}: gave up after {attempts} tries ({last})"
+        if isinstance(last, Exception):
+            raise last
+        raise RuntimeError(self.last_error)
+
     def positions(self) -> list[dict[str, Any]]:
         if not self.client or not self.connected:
             return []
-        r = self.client.positions()
+        r = self._read(self.client.positions, "positions")
         return (r.get("data") if isinstance(r, dict) else r) or []
 
     def order_report(self) -> list[dict[str, Any]]:
         if not self.client or not self.connected:
             return []
-        r = self.client.order_report()
+        r = self._read(self.client.order_report, "order_report")
         return (r.get("data") if isinstance(r, dict) else r) or []
 
     def funds(self) -> dict[str, Any]:
