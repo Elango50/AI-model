@@ -41,7 +41,7 @@ def run(bridge: Any, symbols: list[str], end_dt: datetime, days: int, *, pace: f
                 try:
                     r = bridge.client.historical_data(neosymbol=f"{bridge.segment}|{tok}", interval="5min", from_date=f_d, to_date=t_d)
                     if bridge._session_dead(r):
-                        return {"ok": False, "error": "Kotak session expired - log in again", "rows": total_rows, "symbols_done": done}
+                        return {"ok": False, "error": "Kotak session expired - log in again", "rows": total_rows, "symbols_done": done, "response": str(r)[:200]}
                     candles = r.get("data", {}).get("candles") if isinstance(r, dict) else None
                     if not candles:
                         if bridge._rate_limited(r):

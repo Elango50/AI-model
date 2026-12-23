@@ -31,3 +31,10 @@ def test_expired_session_disconnects_and_disarms():
     with pytest.raises(RuntimeError, match="log in again"):
         b._read(lambda: {"stCode": "1037"}, "positions", sleep=lambda s: None)
     assert not b.connected and not b.live_orders_armed
+
+
+def test_numbers_in_payload_are_not_mistaken_for_errors():
+    payload = {"data": {"candles": [["2026-12-21T09:15:00", 401.0, 1037.5, 401, 1037, 429]]}}
+    assert not B._session_dead(payload) and not B._rate_limited(payload)
+    assert B._session_dead({"stCode": "1037"}) and B._rate_limited({"errMsg": "429 Too Many Requests"})
+    assert not B._session_dead([{"price": 401}])

@@ -245,7 +245,11 @@ class KotakNeoV3Bridge:
 
     @staticmethod
     def _rate_limited(r: Any) -> bool:
-        t = str(r).lower()
+        if isinstance(r, dict) and r.get("data"):
+            return False
+        if isinstance(r, (list, tuple)):
+            return False
+        t = (" ".join(str(r.get(k, "")) for k in ("stCode", "stat", "Error", "error", "errMsg", "message", "emsg", "code")) if isinstance(r, dict) else str(r)).lower()
         return "429" in t or "rate limit" in t or "too many" in t
 
     def fetch_today_5m_backfill(self, trade_date: str, symbols: list[str] | None = None) -> dict[str, list[dict[str, Any]]]:
@@ -624,8 +628,18 @@ class KotakNeoV3Bridge:
     # ------------------------------------------------------------------ read-only REST
     @staticmethod
     def _session_dead(r: Any) -> bool:
-        t = str(r).lower()
-        return any(k in t for k in ("1037", "invalid session", "session expired", "session has expired", "unauthorized", "401"))
+        """True only for an actual auth failure. Looks at status/error fields, never at the data payload (prices and
+        quantities contain digits such as 401 that must not be mistaken for an HTTP code)."""
+        keys = ("1037", "invalid session", "session expired", "session has expired", "unauthorized", "invalid token", "http 401", "status code: 401")
+        if isinstance(r, dict):
+            d = r.get("data")
+            if d:                                                    # real payload present: the call worked
+                return False
+            meta = " ".join(str(r.get(k, "")) for k in ("stCode", "stat", "Error", "error", "Error Message", "errMsg", "message", "emsg", "code")).lower()
+            return any(k in meta for k in keys)
+        if isinstance(r, (list, tuple)):
+            return False
+        return any(k in str(r).lower() for k in keys)
 
     def _read(self, fn: Callable[[], Any], step: str, *, attempts: int = 3, sleep: Callable[[float], None] = time.sleep) -> Any:
         """Retry a READ-ONLY broker call with backoff on rate limits and transient errors. Never used for orders
