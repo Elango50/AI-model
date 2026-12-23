@@ -76,6 +76,41 @@ def _live_5m(sym: str) -> pd.DataFrame:
     return df
 
 
+SPLIT_RATIOS = (2.0, 3.0, 4.0, 5.0, 10.0, 20.0)
+
+
+def split_factor(prev_close: float | None, next_open: float | None) -> float:
+    """Forward split/bonus detector between two sessions. The 5-minute store is not split-adjusted, so a 4:1 split
+    makes the old session look 4x pricier. Only clean, common ratios are treated as splits (never a plain gap)."""
+    if not prev_close or not next_open or next_open <= 0:
+        return 1.0
+    r = prev_close / next_open
+    for k in SPLIT_RATIOS:
+        if abs(r / k - 1) < 0.12:
+            return k
+    return 1.0
+
+
+def adjust_splits(df: pd.DataFrame) -> pd.DataFrame:
+    """Back-adjust earlier sessions for any detected split so the series is continuous."""
+    if df.empty or df["trade_date"].nunique() < 2:
+        return df
+    d = df.copy()
+    days = list(d["trade_date"].drop_duplicates())
+    factor, adj = 1.0, {}
+    for i in range(len(days) - 1, 0, -1):
+        prev, cur = d[d["trade_date"] == days[i - 1]], d[d["trade_date"] == days[i]]
+        f = split_factor(float(prev["close"].iloc[-1]), float(cur["open"].iloc[0]))
+        factor *= f
+        if factor != 1.0:
+            adj[days[i - 1]] = factor
+    for day, f in adj.items():
+        m = d["trade_date"] == day
+        d.loc[m, ["open", "high", "low", "close"]] = d.loc[m, ["open", "high", "low", "close"]] / f
+        d.loc[m, "volume"] = d.loc[m, "volume"] * f
+    return d
+
+
 def _intraday_frame(sym: str, days: int) -> pd.DataFrame:
     hist, live = _db_5m(sym, days), _live_5m(sym)
     if not live.empty:
@@ -84,7 +119,8 @@ def _intraday_frame(sym: str, days: int) -> pd.DataFrame:
     if hist.empty:
         return hist
     hist["ts"] = pd.to_datetime(hist["ts"])
-    return hist.sort_values("ts").drop_duplicates("ts", keep="last").reset_index(drop=True)
+    hist = hist.sort_values("ts").drop_duplicates("ts", keep="last").reset_index(drop=True)
+    return adjust_splits(hist)
 
 
 def _aggregate(df: pd.DataFrame, minutes: int) -> pd.DataFrame:
@@ -161,7 +197,7 @@ def _last_two_sessions() -> pd.DataFrame:
             """
             WITH d AS (SELECT DISTINCT trade_date FROM bars_5m ORDER BY trade_date DESC LIMIT 2),
             s AS (
-              SELECT symbol, trade_date, arg_max(close, candle_close_ist) AS c, SUM(volume) AS v
+              SELECT symbol, trade_date, arg_max(close, candle_close_ist) AS c, arg_min(open, candle_close_ist) AS o, SUM(volume) AS v
               FROM bars_5m WHERE trade_date IN (SELECT trade_date FROM d) GROUP BY 1, 2)
             SELECT * FROM s ORDER BY symbol, trade_date
             """
@@ -193,6 +229,8 @@ async def watchlist() -> dict[str, Any]:
             g = g.sort_values("trade_date")
             last = g.iloc[-1]
             prev = g.iloc[-2]["c"] if len(g) > 1 else None
+            if prev is not None:
+                prev = float(prev) / split_factor(float(prev), float(last["o"]))      # un-adjusted history: remove a split step
             rows[s].update(ltp=float(last["c"]), volume=float(last["v"]), prev_close=float(prev) if prev is not None else None)
     live = _live()
     if live:

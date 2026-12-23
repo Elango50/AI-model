@@ -44,3 +44,17 @@ def test_terminal_page_assets_are_wired():
     assert 'id="pgTerminal"' in html and "/static/terminal.js" in html and "/static/vendor/lightweight-charts.js" in html
     assert c.get("/static/terminal.js").status_code == 200 and c.get("/static/terminal.css").status_code == 200
     assert c.get("/static/vendor/lightweight-charts.js").status_code == 200
+
+
+def test_split_adjustment_makes_history_continuous():
+    import pandas as pd
+    from app import charts
+    assert charts.split_factor(11300, 2830) == 4.0 and charts.split_factor(100, 97) == 1.0 and charts.split_factor(100, 62) == 1.0
+    rows = []
+    for day, base in (("2026-12-22", 11300.0), ("2026-12-23", 2830.0)):
+        for i in range(3):
+            ts = pd.Timestamp(day + " 09:15") + pd.Timedelta(minutes=5 * i)
+            rows.append({"ts": ts, "trade_date": day, "open": base, "high": base * 1.01, "low": base * .99, "close": base, "volume": 100.0})
+    out = charts.adjust_splits(pd.DataFrame(rows))
+    assert abs(out[out.trade_date == "2026-12-22"]["close"].iloc[-1] - 2825.0) < 1e-6
+    assert out[out.trade_date == "2026-12-22"]["volume"].iloc[0] == 400.0

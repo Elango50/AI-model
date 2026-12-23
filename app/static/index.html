@@ -16,6 +16,7 @@
   </script>
   <title>Nifty 100 Co-Pilot</title>
   <link rel="stylesheet" href="/static/terminal.css" />
+  <link rel="stylesheet" href="/static/ux.css" />
   <script src="/static/vendor/lightweight-charts.js"></script>
   <script src="/static/terminal.js"></script>
   <style>
@@ -1124,7 +1125,7 @@
       $("rsVerdict").replaceChildren(el("div", "banner " + (val.status === "PROMOTED" ? "ok" : "warn"), (val.status === "PROMOTED" ? "A strategy is PROMOTED. " : "No strategy is promoted. ") + (val.note || "")));
       $("rsKpis").replaceChildren(tile("Strategies tested", String(r.strategies.length), (r.n_trials || "?") + " parameter trials · " + (r.data_range ? r.data_range[0].slice(0, 4) + "–" + r.data_range[1].slice(0, 4) : "")),
         tile("Passed the gate", String(r.strategies.filter((s) => s.verdict === "PROMOTED").length), "round-trip cost " + (r.cost_pct ?? "?") + "%", "amb"),
-        tile("False-breakout AUC", fb.mean_oos_auc ?? "–", "out-of-sample, every year positive", "pos"),
+        tile("False-breakout AUC", fb.mean_oos_auc == null ? "–" : Number(fb.mean_oos_auc).toFixed(3), "out-of-sample, every year positive (0.50 = coin flip)", "pos"),
         tile("Buy & hold NIFTY", pctf(bm.cagr) + " CAGR", "Sharpe " + (bm.sharpe ? bm.sharpe.toFixed(2) : "–") + " · max DD " + pctf(bm.max_dd, 0)));
       const G = r.gate || {}; $("rsGateNote").textContent = "gate: exp ≥" + G.min_exp_r + "R · PF ≥" + G.min_pf + " · DSR ≥" + G.min_dsr + " · PBO ≤" + G.max_pbo + " · ≥" + G.min_oos_trades + " trades";
       table($("rsStrat"), ["Strategy", "Verdict", "OOS trades", "Exp (R)", "PF", "DSR", "PBO", "Why it failed"],
@@ -1154,18 +1155,22 @@
       $("opKpis").replaceChildren(tile("Feed", o.feed_mode, "intraday cockpit feed"), tile("Live orders", o.live_orders_armed ? "ARMED" : "Disarmed", o.live_frozen ? "FROZEN by reconciler" : "no reconcile mismatch", o.live_orders_armed ? "amb" : "pos"),
         tile("Alerts", o.telegram_alerts ? "Telegram on" : "Log only", o.telegram_alerts ? "critical events are pushed" : "set TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID", o.telegram_alerts ? "pos" : "amb"),
         tile("Backups", String(o.backups.length), o.backups.length ? "latest " + o.backups[o.backups.length - 1] : "created after each Sync"));
-      table($("opLimits"), ["Limit", "Value"], Object.entries(o.limits).map(([k, v]) => [k.replace(/_/g, " "), v]).concat(Object.entries(o.profile || {}).map(([k, v]) => ["profile: " + k.replace(/_/g, " "), v]), [["capital (INR)", o.capital], ["swing mode", o.modes.swing], ["intraday mode", o.modes.intraday]]));
+      table($("opLimits"), ["Limit", "Value"], Object.entries(o.limits).map(([k, v]) => [LIMIT_LABEL[k] || k.replace(/_/g, " "), limitVal(k, v)]).concat(Object.entries(o.profile || {}).map(([k, v]) => [LIMIT_LABEL[k] || k.replace(/_/g, " "), limitVal(k, v)]), [["Trading capital", "₹" + Number(o.capital).toLocaleString("en-IN")], ["Swing mode", o.modes.swing], ["Intraday mode", o.modes.intraday]]));
       const rc = o.records || {}, rl = $("opRecords"); rl.replaceChildren(); rl.appendChild(el("span", rc.ok ? "pos" : "neg", rc.ok ? "✓ chain intact" : "✗ chain BROKEN at record " + rc.broken_at_id)); rl.appendChild(el("span", "muted", " · " + (rc.records ?? 0) + " ideas recorded · "));
       const a = el("a", "linkish", "download CSV"); a.href = "/api/records?fmt=csv&limit=5000"; a.download = "advice_records.csv"; rl.appendChild(a);
       const d = $("opDq"); d.replaceChildren();
       if (!dq.checked) d.appendChild(el("div", "muted", "Runs on every Sync."));
       else { d.appendChild(el("div", "banner " + (dq.failed ? "warn" : "ok"), dq.checked + " symbols checked · " + dq.failed + " flagged" + (dq.exclude && dq.exclude.length ? " · excluded from ideas: " + dq.exclude.join(", ") : "")));
         Object.entries(dq.issues || {}).slice(0, 12).forEach(([s, p]) => d.appendChild(el("div", "muted", s + ": " + p.join("; ")))); d.appendChild(el("div", "muted", "Checks: stale bars, corrupt/non-positive prices, unadjusted split jumps, zero volume, calendar gaps.")); }
-      $("opBackups").textContent = o.backups.join("  ");
+      $("opBackups").textContent = o.backups.length + " backups kept · latest " + (o.backups[o.backups.length - 1] || "–");
       table($("opRuns"), ["#", "Started", "Result", "Options", "Steps"], o.sync_runs.map((r) => [r.id, r.started.replace("T", " "), vp(r.ok ? "OK" : "ERRORS", r.ok ? "good" : "bad"), Object.entries(r.options).filter(([, v]) => v === true).map(([k]) => k).join(", ") || "default",
         el("span", "muted", r.steps.map((s) => s.name + (s.status === "ok" ? "✓" : "✗") + (s.seconds != null ? " " + s.seconds + "s" : "")).join(" · "))]));
     }
 
+    const LIMIT_LABEL = { max_positions: "Max open positions", max_per_sector: "Max positions per sector", max_open_risk_pct: "Max total risk if every stop hits", max_deployed_pct: "Max capital in use",
+      drawdown_lock_pct: "Stop new trades after a drawdown of", max_adv_participation_pct: "Max share of a stock's daily volume", max_monthly_loss_pct: "Stop new trades after a monthly loss of",
+      max_live_orders_per_day: "Max live orders per day", max_card_age_days: "Ignore ideas older than", max_entry_vs_close_pct: "Reject entry priced above last close by" };
+    const limitVal = (k, v) => /_pct$/.test(k) ? v + "%" : /_days$/.test(k) ? v + " days" : v;
     function loadPage(name) { if (name === "intraday") loadIdMode(); if (name === "terminal" && window.Terminal) window.Terminal.show(); ({ overview: loadOverview, swing: loadSwing, portfolio: loadPortfolio, research: loadResearch, ops: loadOps }[name] || (() => {}))(); }
 
 
@@ -1406,5 +1411,6 @@
     pollSync();
   })();
   </script>
+  <script src="/static/ux.js"></script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+/* Cross-page usability layer: page intros, symbol links, jargon tooltips, glossary, readable tables */
+.pg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 4px 2px 14px; }
+.pg-head h1 { font-size: 20px; font-weight: 800; letter-spacing: .005em; }
+.pg-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; max-width: 880px; line-height: 1.5; }
+.pg-head .x { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 6px; }
+.pg-head .x:hover { background: var(--raise); color: var(--text); }
+.pg-head.compact p { display: none; }
+
+.sym-link { cursor: pointer; border-bottom: 1px dashed rgba(140,124,255,.55); }
+.sym-link:hover { color: var(--cyan); border-bottom-style: solid; }
+.has-tip { cursor: help; text-decoration: underline dotted rgba(143,160,184,.55); text-underline-offset: 3px; }
+
+.sm-tbl tbody tr:hover td { background: rgba(140,124,255,.06); }
+.sm-tbl tbody tr:nth-child(even) td { background: rgba(255,255,255,.012); }
+#pfAudit td:last-child, #opRuns td:last-child, #pfHist td:last-child { white-space: normal; }
+#pfAudit td { vertical-align: top; }
+
+.chip[id="feedChip"], #roChip { cursor: pointer; }
+
+.gl-back { position: fixed; inset: 0; background: rgba(5,6,10,.66); z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.gl-card { background: var(--panel); border: 1px solid var(--border-2); border-radius: 14px; width: min(760px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.gl-card header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 800; font-size: 15px; }
+.gl-card .gl-body { overflow: auto; padding: 6px 18px 18px; }
+.gl-card input { margin: 12px 0 6px; width: 100%; background: var(--panel-2); border: 1px solid var(--border-2); border-radius: 8px; padding: 8px 10px; color: var(--text); }
+.gl-item { padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.gl-item b { display: block; font-size: 12.5px; } .gl-item span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+.ov-movers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.ov-movers .mv { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 12.5px; }
+.ov-movers .mv b { font-weight: 700; } .ov-movers .mv .mono { font-size: 12px; }
+@media (max-width: 800px) { .ov-movers { grid-template-columns: 1fr; } .pg-head h1 { font-size: 17px; } }
