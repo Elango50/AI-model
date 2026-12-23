@@ -17,8 +17,8 @@ Absolute-momentum cash rule (cash if Nifty 12m return <= 6%) hurt: 11.7% vs 25.5
 ## Intraday ML
 Full-year 5-minute data, 246 sessions, 14,222 setups: out-of-sample AUC 0.50, filtered expectancy negative, all promotion checks failed. 70% of trades end at the forced flat, under 3% reach target. A stop/target grid on the full year was negative for every variant (about -0.075R). An earlier +0.066R result on 62 sessions was a small-sample artifact. Lesson: short samples manufacture edges; always re-test on the longest data available.
 
-## Market-regime lesson
-The only robust ideas found: (1) trade less when the benchmark trend is down, (2) size by risk (ATR stop distance), (3) keep costs low (fewer round trips). These improve risk, not expected return.
+## Market-regime lesson (HYPOTHESES, not yet tested on point-in-time data)
+Candidate risk ideas: (1) hold less when the benchmark trend is down, (2) size by risk (ATR stop distance), (3) keep costs low (fewer round trips). These might reduce drawdown; none has been shown to raise expected return, and the market filter has not been tested on the survivorship-corrected basket. The dual-momentum test used a 12-month cash rule and it hurt.
 
 ## Process lessons
 - Pre-register parameters and test on a hold-out; report all variants tried (multiple-testing penalty).
