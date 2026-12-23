@@ -53,6 +53,9 @@ def run(bridge: Any, symbols: list[str], end_dt: datetime, days: int, *, pace: f
                     df.index = ts_idx
                     mins = df.index.hour * 60 + df.index.minute
                     df = df[(mins >= 9 * 60 + 15) & (mins < 15 * 60 + 30)].sort_index()
+                    # the 09:15 candle's open can be the auction price, outside the continuous high/low: widen the range
+                    df["high"] = df[["open", "high", "low", "close"]].max(axis=1)
+                    df["low"] = df[["open", "high", "low", "close"]].min(axis=1)
                     for ts, row in df.iterrows():
                         sym_rows.append({"trade_date": ts.strftime("%Y-%m-%d"), "candle_close_ist": (ts + pd.Timedelta(minutes=5)).to_pydatetime().replace(tzinfo=None),
                                          "symbol": sym, "open": round(float(row["open"]), 2), "high": round(float(row["high"]), 2),
