@@ -64,3 +64,20 @@ def test_ticks_in_the_same_5m_bucket_build_one_bar():
     bars = st._bars["INFY"]
     assert len(bars) == 1 and bars[0]["high"] == 101.0 and bars[0]["low"] == 99.5
     assert clock.now_ist().nanosecond == 0
+
+
+def test_rvol_ignores_the_bar_still_forming():
+    from datetime import datetime, timedelta
+    from core.screener_engine import Passive5mStore
+    clock._install_for_tests(1766465100.0)
+    now = clock.now_ist().to_pydatetime().replace(tzinfo=None)
+    bucket = now.replace(minute=now.minute - now.minute % 5, second=0, microsecond=0)
+    st = Passive5mStore(["X"])
+    bars = []
+    for i in range(12, 0, -1):
+        t = bucket - timedelta(minutes=5 * i)
+        bars.append({"trade_date": "d", "ts": t, "symbol": "X", "open": 100, "high": 101, "low": 99, "close": 100, "volume": 1000.0, "vwap": 100})
+    bars.append({"trade_date": "d", "ts": bucket, "symbol": "X", "open": 100, "high": 100, "low": 100, "close": 100, "volume": 5.0, "vwap": 100})
+    st.seed({"X": (bars, 100.0)})
+    m = st.metrics("X")
+    assert 0.9 <= m["rvol"] <= 1.1 and 0.9 <= m["rank_rvol"] <= 1.1      # not ~0.005 from the partial bar

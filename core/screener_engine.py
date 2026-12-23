@@ -146,13 +146,21 @@ class Passive5mStore:
         atr_series = pd.Series(tr).ewm(alpha=1 / 14, adjust=False).mean().to_numpy(dtype=float)
         atr = max(float(atr_series[-1]), ltp * 0.001)
 
-        # RVOL against rolling prior bars
-        avg_v = float(np.mean(vols[-15:-1])) if n >= 6 else float(np.mean(vols))
-        rvol = float(vols[-1] / avg_v) if avg_v > 0 else 1.0
-        rank_avg_v = float(np.mean(vols[-7:-1])) if n >= 7 else 0.0
-        rank_rvol = float(vols[-1] / rank_avg_v) if rank_avg_v > 0 else 1.0
-        tb_avg_v = float(np.mean(vols[-10:])) if n >= 1 else 0.0
-        tb_rvol = float(vols[-1] / tb_avg_v) if tb_avg_v > 0 else 1.0
+        # Volume ratios use the last COMPLETED bar (models were trained on completed bars; the bar still forming
+        # holds only a fraction of its volume and would read ~0 for the first minutes of every bucket).
+        k = n - 1
+        if n >= 2:
+            now_i = clock.now_ist_or_none()
+            if now_i is not None:
+                now_naive = now_i.astimezone(IST_TZ).replace(tzinfo=None)
+                if bars[-1]["ts"] + timedelta(minutes=5) > now_naive:
+                    k = n - 2
+        avg_v = float(np.mean(vols[max(0, k - 14):k])) if k >= 5 else float(np.mean(vols[:k + 1]))
+        rvol = float(vols[k] / avg_v) if avg_v > 0 else 1.0
+        rank_avg_v = float(np.mean(vols[k - 6:k])) if k >= 6 else 0.0
+        rank_rvol = float(vols[k] / rank_avg_v) if rank_avg_v > 0 else 1.0
+        tb_avg_v = float(np.mean(vols[max(0, k - 9):k + 1]))
+        tb_rvol = float(vols[k] / tb_avg_v) if tb_avg_v > 0 else 1.0
 
         # Prior completed 5m swing low/high (for +1.5R trailing SL prompt)
         prior_low = float(bars[-2]["low"]) if n >= 2 else float(lows[-1])

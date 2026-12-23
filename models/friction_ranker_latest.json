@@ -1,6 +1,6 @@
 {
   "backend": "lightgbm_native",
-  "trained_at_ist": "2026-12-22T12:58:13.132999897+05:30",
+  "trained_at_ist": "2026-12-23T10:19:46.699000+05:30",
   "feature_cols": [
     "rvol",
     "ret3",
@@ -57,7 +57,6 @@
     "HDFCAMC",
     "HDFCBANK",
     "HDFCLIFE",
-    "HEROMOTOCO",
     "HINDALCO",
     "HINDUNILVR",
     "HINDZINC",
@@ -65,7 +64,6 @@
     "ICICIBANK",
     "IDEA",
     "INDIGO",
-    "INDUSINDBK",
     "INFY",
     "IOC",
     "IRFC",
@@ -119,34 +117,34 @@
     "ZYDUSLIFE"
   ],
   "lgbm_model_path": "D:\\AI-Model\\models\\friction_lgbm.txt",
-  "samples": 128932,
+  "samples": 127618,
   "sessions": 62,
   "date_range": [
     "2026-09-22",
     "2026-12-22"
   ],
-  "oof_samples": 73667,
+  "oof_samples": 73481,
   "fold_aucs": [
-    0.511,
+    0.513,
     0.522,
-    0.539
+    0.543
   ],
-  "oos_auc": 0.504,
-  "oos_brier": 0.221,
-  "oos_all_avg_net_ret_pct": -0.1143,
-  "oos_top20_avg_net_ret_pct": -0.1234,
-  "oos_top10_avg_net_ret_pct": -0.1275,
+  "oos_auc": 0.508,
+  "oos_brier": 0.22,
+  "oos_all_avg_net_ret_pct": -0.1169,
+  "oos_top20_avg_net_ret_pct": -0.124,
+  "oos_top10_avg_net_ret_pct": -0.1057,
   "feature_importance_pct": {
-    "breadth_aligned": 30.2,
-    "minutes_from_open": 22.0,
-    "atr_pct": 15.9,
-    "gap_pct": 8.6,
-    "ret3": 5.8,
-    "vwap_dist": 3.5,
-    "rsi_aligned": 3.3,
+    "breadth_aligned": 32.2,
+    "minutes_from_open": 21.8,
+    "atr_pct": 15.7,
+    "gap_pct": 8.0,
+    "ret3": 5.2,
+    "ema_spread_atr": 3.5,
+    "vwap_dist": 3.1,
     "orb_width_pct": 3.0,
-    "ema_spread_atr": 2.9,
-    "ret6": 2.9,
+    "rsi_aligned": 2.8,
+    "ret6": 2.6,
     "rvol": 2.1
   }
 }
