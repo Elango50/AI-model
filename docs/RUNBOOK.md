@@ -59,3 +59,9 @@ expires ~03:30 next day. Then arm with `POST /api/upstox/arm {"confirm_phrase":"
 The Upstox adapter has been tested only against a fake HTTP session (contract tests), NOT against the real service: run the 1-share
 smoke test (above) before any real use. Upstox v2 order APIs are marked deprecated in favour of v3 (cancel/modify v3 pages were not
 read; this adapter uses v3 place and v2 cancel/details/holdings).
+
+## Local analyst (Ollama)
+Ollama runs locally (installed per-user; model `qwen2.5:3b`, ~1.9 GB, CPU). "Ask analyst" on a swing card calls `/api/analyst/{symbol}`:
+the verdict (SKIP / WATCH / PAPER_ONLY / ELIGIBLE) is decided by code; the model only words the explanation and its output is rejected
+(template used) if it states a number that is not in the tool facts or promises an outcome. First call after idle takes ~40-60 s.
+`?llm=false` returns the template instantly. If Ollama is stopped the analyst still works in template mode. It cannot place orders.

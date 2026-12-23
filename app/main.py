@@ -590,6 +590,37 @@ async def upstox_disarm() -> dict[str, Any]:
     return {"ok": True}
 
 
+def _evidence() -> dict[str, Any]:
+    from ops import scoreboard as sb
+    from research.data import load_daily
+    from research.universe import swing_symbols
+    sc = sb.compute(store, load_daily(swing_symbols()))
+    return {"promoted": swing_suggest._validation_status()["status"] == "PROMOTED", "scoreboard_status": sc.get("status", "unknown"), "scoreboard": sc}
+
+
+@app.get("/api/analyst/{symbol}")
+async def analyst_explain(symbol: str, llm: bool = True) -> dict[str, Any]:
+    """Advisory explanation of one swing card: code-decided verdict, cited facts, base rates, optional local-LLM wording (validated)."""
+    from analyst import agent
+    from core.config import load_settings
+    if not swing_suggest.OUT_JSON.exists():
+        raise HTTPException(status_code=404, detail="no suggestions yet: run Sync")
+    data = json.loads(swing_suggest.OUT_JSON.read_text(encoding="utf-8"))
+    card = next((c for c in list(data.get("suggestions", [])) + list(data.get("avoid", [])) if c["symbol"].upper() == symbol.upper()), None)
+    if card is None:
+        raise HTTPException(status_code=404, detail=f"{symbol} is not in the current suggestions")
+    ev = await asyncio.to_thread(_evidence)
+    out = await asyncio.to_thread(agent.explain, card, data.get("regime"), ev, load_settings().ollama, llm)
+    store.audit("analyst.explain", f"{card['symbol']} -> {out['verdict']} (llm={out['llm_used']})")
+    return out
+
+
+@app.get("/api/baseline")
+async def baseline() -> dict[str, Any]:
+    from signals import baseline as bl
+    return await asyncio.to_thread(bl.plan)
+
+
 @app.get("/api/scoreboard")
 async def scoreboard() -> dict[str, Any]:
     """Forward evidence: resolved suggestions vs equal-weight and random baselines (frozen success bar)."""

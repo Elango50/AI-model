@@ -919,6 +919,10 @@
       <section class="panel"><div class="panel-head"><span>Readiness — what stands between you and live trading</span></div><div class="pbody" id="ovGates"></div></section>
       <section class="panel"><div class="panel-head"><span>Today's trade ideas</span><span class="linkish" data-go="swing">Open Swing ›</span></div><div class="pbody" id="ovIdeas"></div></section>
     </div>
+    <div class="grid2">
+      <section class="panel"><div class="panel-head"><span>Baseline to beat</span><span class="muted">equal-weight Nifty 100</span></div><div class="pbody" id="ovBaseline"></div></section>
+      <section class="panel"><div class="panel-head"><span>Forward scoreboard</span><span class="muted">resolved ideas vs baselines</span></div><div class="pbody" id="ovScore"></div></section>
+    </div>
     <section class="panel"><div class="panel-head"><span>What to do next</span></div><div class="pbody" id="ovNext"></div></section>
   </main>
 
@@ -1043,7 +1047,20 @@
     document.querySelectorAll("[data-go]").forEach((n) => n.addEventListener("click", () => showTab(n.dataset.go)));
 
     const gapTxt = (r) => (r && r.expected_gap && r.expected_gap.expected_gap_pct != null) ? " · next open " + (r.expected_gap.expected_gap_pct >= 0 ? "+" : "") + r.expected_gap.expected_gap_pct + "% (" + r.expected_gap.conviction + " conviction)" : "";
+    async function loadBaselineAndScore() {
+      try {
+        const [b, sc] = await Promise.all([getJ("/api/baseline"), getJ("/api/scoreboard")]);
+        const e = b.evidence || {}, bb = $("ovBaseline"); bb.replaceChildren();
+        if (e.basket_cagr_pct != null) bb.appendChild(el("div", "", "Equal-weight basket: " + e.basket_cagr_pct + "% a year, Sharpe " + e.basket_sharpe + ", worst fall " + e.basket_max_drawdown_pct + "%. Nifty index: " + e.index_cagr_pct + "% a year, worst fall " + e.index_max_drawdown_pct + "%."));
+        bb.appendChild(el("div", "muted", e.period || "")); const adv = el("div", "", b.advice); adv.style.marginTop = "8px"; bb.appendChild(adv); const nt = el("div", "muted", b.note); nt.style.marginTop = "8px"; bb.appendChild(nt);
+        const sb = $("ovScore"); sb.replaceChildren();
+        sb.appendChild(el("div", "banner " + (sc.status === "BEATS_BASELINES" ? "ok" : "warn"), sc.status));
+        sb.appendChild(el("div", "muted", sc.logged + " ideas logged · " + sc.resolved_triggered + " resolved. Bar: " + sc.bar));
+        if (sc.n) sb.appendChild(el("div", "", "Your ideas: " + sc.mean_net_pct + "% per trade vs equal-weight " + sc.equal_weight_pct + "% (random 95th pct " + sc.random_p95_pct + "%), t = " + sc.paired_t_vs_ew + ", win rate " + (sc.win_rate * 100).toFixed(0) + "%."));
+      } catch (e) { /* panels are informational */ }
+    }
     async function loadOverview() {
+      loadBaselineAndScore();
       let sw, ops, perf;
       try { [sw, ops, perf] = await Promise.all([getJ("/api/swing/suggestions"), getJ("/api/ops/status"), getJ("/api/performance")]); } catch (e) { toast("Overview failed to load: " + e, "err"); return; }
       const has = sw.available, val = has ? sw.validation : { status: "UNKNOWN" }, h = (has ? sw.health : ops.model_health) || {}, reg = has ? sw.regime : null;
@@ -1185,6 +1202,21 @@
         const done = (v) => { m.remove(); resolve(v); }; no.onclick = () => done(null); ok.onclick = () => done(inp.value); m.onclick = (e) => { if (e.target === m) done(null); }; inp.focus();
       });
     }
+    const VERDICT_CLS = { SKIP: "neg", WATCH: "amb", PAPER_ONLY: "amb", ELIGIBLE: "pos" };
+    async function showAnalyst(sym) {
+      const m = el("div", "modal"), c = el("div", "modal-card"); c.style.maxWidth = "640px"; m.appendChild(c); document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.remove(); };
+      c.appendChild(el("h3", "", "Analyst · " + sym)); c.appendChild(el("div", "muted", "Gathering facts… (the first run can take up to a minute while the local model loads)"));
+      let r; try { const x = await fetch("/api/analyst/" + encodeURIComponent(sym)); r = await x.json(); if (!x.ok) throw new Error(r.detail || x.status); } catch (e) { c.replaceChildren(el("h3", "", "Analyst · " + sym), el("div", "neg", String(e.message || e))); return; }
+      c.replaceChildren(); c.appendChild(el("h3", "", "Analyst · " + sym));
+      const v = el("div", "banner " + (r.verdict === "SKIP" ? "warn" : "ok"), r.verdict.replace("_", " ") + " — " + r.headline); v.style.margin = "8px 0"; c.appendChild(v);
+      c.appendChild(el("div", "", r.summary));
+      const list = (title, arr) => { if (!arr || !arr.length) return; const h = el("div", "muted", title); h.style.cssText = "margin-top:10px;font-weight:700"; c.appendChild(h); arr.forEach((t) => c.appendChild(el("div", "muted", "• " + t))); };
+      list("Risks", r.risks); list("What would change this", r.what_would_change);
+      if (r.sources && r.sources.length) list("Reading (from the local knowledge base)", r.sources.map((s) => s.id + " " + s.source + " · " + s.locator));
+      const f = el("div", "muted", r.llm_note + ". " + r.disclaimer); f.style.cssText = "margin-top:12px;font-size:11px"; c.appendChild(f);
+      const a = el("div", "actions"), ok = el("button", "btn primary", "Close"); ok.onclick = () => m.remove(); a.appendChild(ok); c.appendChild(a);
+    }
     async function loadBroker() {
       let b; try { b = await getJ("/api/broker"); } catch (e) { return; }
       $("brokerSel").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.b === b.swing_broker));
@@ -1305,7 +1337,8 @@
       }
       const cp = el("button", "btn ghost", "Copy plan");
       cp.onclick = () => { const t = `${c.symbol}: buy ≤ ${p.entry_limit}, stop ${p.stop_loss}, target ${p.target}, qty ${p.qty}, time stop ${p.time_stop_sessions} sessions`; navigator.clipboard.writeText(t).then(() => toast("Plan copied", "ok")); };
-      a.appendChild(cp); d.appendChild(a); box.appendChild(d);
+      const an = el("button", "btn", "Ask analyst"); an.title = "Plain-language explanation with base rates and risks (advisory only)"; an.onclick = () => showAnalyst(c.symbol);
+      a.append(an, cp); d.appendChild(a); box.appendChild(d);
       return box;
     }
 

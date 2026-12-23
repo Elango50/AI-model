@@ -39,7 +39,7 @@ scores resolved triggered suggestions against equal-weight universe and random s
 **Frozen bar:** >= 100 resolved, paired t >= 2 vs equal-weight, mean above random p95. Until then status is COLLECTING/NOT_BETTER and
 live swing + AUTO remain blocked by `execution/modes.py`.
 
-## 5. Local analyst contract (to build only after owner approval)
+## 5. Local analyst contract (BUILT: `analyst/`, `GET /api/analyst/{symbol}`, "Ask analyst" button on swing cards)
 - Output is JSON validated by code: every price/number must come from a tool result (indicators, analog spreads, cost gate, risk gate); free text cannot introduce prices.
 - Must state: base rate (equal-weight, random), evidence status of the idea, costs, worst-case loss, and abstain by default.
 - Cannot place, modify or cancel orders; cannot change limits or modes. Cannot be back-tested (training-data contamination), so it is judged only by the forward scoreboard.
@@ -52,3 +52,16 @@ Data blocker resolved (365 days of Kotak 5m in `data/market_data.duckdb`); resul
 Kotak CNC/AMO + protective-stop smoke test with 1 share (checklist in `docs/RUNBOOK.md`); static-IP and SEBI retail-algo rule check for the broker;
 cash-market FII/DII flows (JS-rendered, no static file); results-quality data. Owner decisions: smoke test after the base app is done; secrets stay in `.env`; no CI/CD (workflow removed).
 Data crawls (static public files, no API): `feeds/nse_bhavcopy.py` (point-in-time prices incl. delisted names), `feeds/nse_participants.py` (FII/DII/Pro/Client F&O positions).
+
+## 8. Implementation status (2026-12-23)
+| Piece | Where | Status |
+|---|---|---|
+| Baseline (equal-weight / index fund) | `signals/baseline.py`, `/api/baseline`, Overview panel | built; informational only |
+| Forward scoreboard | `ops/scoreboard.py`, `/api/scoreboard`, Overview panel | built; COLLECTING until 100 resolved ideas |
+| Analyst tools (base rates, own-history risk, analog spread, cited knowledge) | `analyst/tools.py` | built |
+| Analyst verdict (code-decided, never above PAPER_ONLY without promotion + scoreboard) | `analyst/agent.py` | built, tested |
+| Local LLM wording (Ollama `qwen2.5:3b`, CPU, ~40 s per answer) with number/promise validator and template fallback | `analyst/agent.py` | built; model installed |
+| Knowledge base (BM25, 1,786 chunks) | `knowledge/` | built |
+| Risk layer, cost/tax gate, audit, kill switch | `execution/`, `core/`, `ops/` | existing |
+| Brokers: Kotak Neo + Upstox (official APIs), selectable | `execution/brokers.py`, `execution/upstox_broker.py` | built; Upstox only contract-tested |
+| Live trading / AUTO | `execution/modes.py` | blocked until promotion + scoreboard bar |
