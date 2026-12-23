@@ -6,7 +6,7 @@ from typing import Any
 from ops import alerts
 from ops.store import Store
 
-_SYM_KEYS = ("displaySymbol", "symbol", "tradingSymbol", "trdSym", "instrumentName")
+_SYM_KEYS = ("displaySymbol", "symbol", "tradingSymbol", "trading_symbol", "tradingsymbol", "trdSym", "instrumentName")
 _QTY_KEYS = ("quantity", "holdingsQty", "qty", "sellableQuantity", "netQty")
 
 

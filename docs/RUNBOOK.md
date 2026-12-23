@@ -47,3 +47,15 @@ Stop and disarm if any step is unclear. Rule: promotion needs the forward scoreb
 - News/sentiment/fundamentals are live-only and unvalidated; they can veto (results within 3 days, severe headlines) but never add conviction.
 - FII/DII flows are not wired in (no reliable programmatic source selected).
 - Legacy engine, `cockpit.duckdb` and the old training pipeline were removed; `data/market_data.duckdb` is the single intraday store. A final copy of the old file is at `data/backups/legacy_cockpit_duckdb_final.duckdb`.
+
+## Choosing the swing broker (Kotak Neo or Upstox, official APIs only)
+`GET /api/broker` shows both. `POST /api/broker/select {"name":"upstox"|"kotak"}` switches the swing path (refused while LIVE swing
+positions/orders exist; never arms anything). Intraday data/orders still run through Kotak.
+**Upstox setup:** create an app in the Upstox developer console, set redirect URI `http://127.0.0.1:8000/api/upstox/callback`, put
+`UPSTOX_API_KEY` / `UPSTOX_API_SECRET` in `.env` yourself, and register this machine's static IP in the console (order APIs are
+rejected from other IPs: UDAPI1154; Upstox says IPs change at most once a week and a change invalidates tokens).
+Daily login: open `GET /api/upstox/login_url`, visit the URL, log in at Upstox, you are redirected back to the callback; the token
+expires ~03:30 next day. Then arm with `POST /api/upstox/arm {"confirm_phrase":"ENABLE_LIVE_ORDERS"}`. Orders are never auto-retried.
+The Upstox adapter has been tested only against a fake HTTP session (contract tests), NOT against the real service: run the 1-share
+smoke test (above) before any real use. Upstox v2 order APIs are marked deprecated in favour of v3 (cancel/modify v3 pages were not
+read; this adapter uses v3 place and v2 cancel/details/holdings).

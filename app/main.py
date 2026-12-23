@@ -36,7 +36,11 @@ charts.bind(engine)
 logging_setup.setup()
 store = Store()
 book = SwingBook(store)
-_broker = lambda: getattr(engine, "kotak", None)  # noqa: E731
+from execution import brokers as _brokers  # noqa: E402
+from execution.upstox_broker import UpstoxBroker  # noqa: E402
+upstox = UpstoxBroker()
+_broker = _brokers.make_getter(store, _kotak, upstox)
+_kotak = lambda: getattr(engine, "kotak", None)  # noqa: E731
 # Intraday AUTO plumbing: the engine asks the mode store whether AUTO is on, and reports every automated action to the audit log.
 engine.auto_mode_fn = lambda: modes.get_mode(store, "intraday") == "AUTO"
 engine.auto_audit_fn = lambda action, detail, ok=True: store.audit(action, detail, ok=ok)
@@ -476,7 +480,7 @@ async def swing_exit(req: SwingExitReq) -> dict[str, Any]:
     else:
         b = _broker()
         if b is None or not getattr(b, "live_orders_armed", False):
-            raise HTTPException(status_code=400, detail="Kotak not connected/armed")
+            raise HTTPException(status_code=400, detail="broker not connected/armed")
         ok, msg = await asyncio.to_thread(book.live_exit, req.id, b, last)
     store.audit("swing.exit" if ok else "swing.exit.failed", f"id={req.id} {rows[0]['symbol']} {rows[0]['mode']}: {msg}", ok=ok)
     if not ok:
@@ -503,6 +507,7 @@ async def set_mode(tab: str, req: ModeReq) -> dict[str, Any]:
 async def flatten_all() -> dict[str, Any]:
     """Panic button: both tabs to MANUAL, cancel all PENDING paper/live entries. Open positions are NOT auto-sold (use Exit)."""
     store.audit("flatten_all", "panic: modes -> MANUAL, pending cancelled")
+    upstox.disarm_live_orders()
     for t in modes.TABS:
         store.put(f"mode:{t}", "MANUAL")
     pend = book.positions(("PENDING",))
@@ -522,6 +527,67 @@ def _read_json(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+class BrokerSelectReq(BaseModel):
+    name: str
+
+
+class UpstoxArmReq(BaseModel):
+    confirm_phrase: str
+
+
+@app.get("/api/broker")
+async def broker_status() -> dict[str, Any]:
+    k = _kotak()
+    return {"swing_broker": _brokers.get_choice(store),
+            "kotak": {"connected": bool(getattr(k, "connected", False)), "armed": bool(getattr(k, "live_orders_armed", False))},
+            "upstox": upstox.diag()}
+
+
+@app.post("/api/broker/select")
+async def broker_select(req: BrokerSelectReq) -> dict[str, Any]:
+    ok, msg = _brokers.set_choice(store, req.name)
+    store.audit("broker.select", f"{req.name}: {msg}", ok=ok)
+    if not ok:
+        raise HTTPException(status_code=409, detail=msg)
+    return {"ok": True, "message": msg}
+
+
+@app.get("/api/upstox/login_url")
+async def upstox_login_url() -> dict[str, Any]:
+    try:
+        return {"url": upstox.login_url()}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/upstox/callback")
+async def upstox_callback(code: str = "", state: str = "") -> dict[str, Any]:
+    """Upstox redirects here after you log in at Upstox. The state nonce must match the one issued by login_url."""
+    try:
+        await asyncio.to_thread(upstox.complete_login, code, state)
+    except Exception as e:
+        store.audit("upstox.login", str(e), ok=False)
+        raise HTTPException(status_code=400, detail=str(e))
+    store.audit("upstox.login", "connected")
+    return {"ok": True, "message": "Upstox connected. Return to the cockpit tab. Live orders are still DISARMED."}
+
+
+@app.post("/api/upstox/arm")
+async def upstox_arm(req: UpstoxArmReq) -> dict[str, Any]:
+    ok, msg = upstox.arm_live_orders(req.confirm_phrase)
+    store.audit("upstox.arm", msg, ok=ok)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"ok": True, "message": msg}
+
+
+@app.post("/api/upstox/disarm")
+async def upstox_disarm() -> dict[str, Any]:
+    upstox.disarm_live_orders()
+    store.audit("upstox.disarm", "disarmed")
+    return {"ok": True}
 
 
 @app.get("/api/scoreboard")

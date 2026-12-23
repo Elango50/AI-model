@@ -28,7 +28,7 @@ def make_gate(store: Store, broker_getter: Callable[[], Any]) -> Callable[[str],
             why.append("reconciliation mismatch: live frozen")
         b = broker_getter()
         if b is None or not getattr(b, "connected", False) or not getattr(b, "live_orders_armed", False):
-            why.append("Kotak not connected/armed")
+            why.append("broker not connected/armed")
         return (not why), ("LIVE blocked: " + "; ".join(why)) if why else ""
     return gate
 
