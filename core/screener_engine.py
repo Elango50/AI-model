@@ -1441,8 +1441,8 @@ class CoPilotEngine:
 
         warnings: list[dict[str, str]] = []
         # 1) Hard SL missing (RED)
-        if not pos.get("hard_sl_open", False):
-            warnings.append({"level": "red", "code": "NO_SL", "text": "RED ALERT: Hard SL order NOT confirmed open in Kotak Neo!"})
+        if str(pos.get("mode", "")).upper() == "LIVE" and not pos.get("hard_sl_open", False):
+            warnings.append({"level": "red", "code": "NO_SL", "text": "Your protective stop-loss order is not confirmed at Kotak. Check the Kotak order book now, or exit the trade."})
         # 2) Partial fill > 60s (AMBER)
         unfld = int(pos.get("unfld_sz", 0))
         if unfld > 0:
@@ -1454,19 +1454,19 @@ class CoPilotEngine:
                 except Exception:
                     pass
             if p_age >= self.partial_warn_sec:
-                warnings.append({"level": "amber", "code": "PARTIAL_FILL", "text": f"AMBER: Partial fill (unFldSz={unfld}) pending {int(p_age)}s > 60s!"})
+                warnings.append({"level": "amber", "code": "PARTIAL_FILL", "text": f"Only part of the order was filled ({unfld} shares still waiting for {int(p_age)}s). Consider cancelling the rest."})
             else:
-                warnings.append({"level": "amber", "code": "PARTIAL_FILL", "text": f"Partial fill in progress: unFldSz={unfld} ({int(p_age)}s)"})
+                warnings.append({"level": "amber", "code": "PARTIAL_FILL", "text": f"Order partly filled: {unfld} shares still waiting ({int(p_age)}s)."})
         # 3) Current SL risk breach (> ₹1,000) — only warn if SL is actually worse than entry (not trailed past BE!)
         sl_worse = (side == "BUY" and sl < entry) or (side == "SELL" and sl > entry)
         if sl_worse and sl_risk_inr > self.gate.max_risk_inr:
-            warnings.append({"level": "red", "code": "RISK_BREACH", "text": f"RISK BREACH: SL risk ₹{sl_risk_inr:.0f} exceeds ₹1,000 hard cap (manual scaling detected)!"})
+            warnings.append({"level": "red", "code": "RISK_BREACH", "text": f"If the stop-loss is hit you would lose about ₹{sl_risk_inr:,.0f}, above your ₹{self.gate.max_risk_inr:,.0f} per-trade limit" + (" (the fill price was a little worse than planned)." if sl_risk_inr <= self.gate.max_risk_inr * 1.1 else " (the position was scaled up).")})
         # 4) VWAP cross warning
         if (side == "BUY" and ltp < vwap) or (side == "SELL" and ltp > vwap):
-            warnings.append({"level": "amber", "code": "VWAP_CROSS", "text": f"STRUCTURE: {sym} crossed VWAP (₹{vwap:.2f}) against your {side} position!"})
+            warnings.append({"level": "amber", "code": "VWAP_CROSS", "text": f"{sym} has moved to the wrong side of its day-average price (VWAP ₹{vwap:.2f}) for your {'buy' if side == 'BUY' else 'sell'}. The trade idea is weakening."})
         # 5) Stagnation stop (60m without +0.5R)
         if held_min >= self.stagnation_min and max_r < self.stagnation_min_r:
-            warnings.append({"level": "amber", "code": "STAGNATION", "text": f"STAGNATION: Held {int(held_min)}m without reaching +0.5R — review exit!"})
+            warnings.append({"level": "amber", "code": "STAGNATION", "text": f"Held {int(held_min)} minutes without making even half the risk amount in profit. Consider exiting."})
         # 6) Target/SL cancel opposite leg reminder
         if (side == "BUY" and (ltp >= tp or ltp <= sl)) or (side == "SELL" and (ltp <= tp or ltp >= sl)):
             warnings.append({"level": "red", "code": "CANCEL_OPP", "text": "TARGET/SL HIT — EXIT & CANCEL OPPOSITE LEG IN KOTAK NEO WEB!"})

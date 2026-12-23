@@ -329,7 +329,7 @@ def test_engine_phase1_to_phase2_to_cooldown_and_live_disarmed() -> None:
         assert snap2["phase"] == "IN_TRADE"
         assert snap2["trade_cards"] == []
         assert snap2["screener_frozen"] is True
-        assert any(w["code"] == "NO_SL" for w in snap2["active_position"]["warnings"])
+        assert not any(w["code"] == "NO_SL" for w in snap2["active_position"]["warnings"])   # paper trades have no broker stop
 
         eng.set_hard_sl_confirmed(True)
         assert not any(w["code"] == "NO_SL" for w in eng.snapshot()["active_position"]["warnings"])

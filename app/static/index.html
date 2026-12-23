@@ -92,6 +92,7 @@
     .tc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-family: var(--mono); font-size: 12px; }
     .tc-kv span.k { color: var(--muted); font-family: var(--font); font-size: 11px; }
     .tc-chase { background: var(--cyan-bg); border: 1px solid rgba(56,189,248,.28); padding: 6px 9px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--cyan); }
+    .p2-summary { font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; background: rgba(140,124,255,.10); }
     .p2-box { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     .p2-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     .p2-sym { font-size: 28px; font-weight: 800; } .p2-ltp { font-size: 26px; font-weight: 700; font-family: var(--mono); }
@@ -329,23 +330,22 @@
         </div>
 
         <div class="p2-metrics">
-          <div class="stat"><span class="lbl">Gross PnL</span><span class="val" id="p2Gross">₹0</span></div>
-          <div class="stat"><span class="lbl">Net Pre-Tax</span><span class="val" id="p2NetPre">₹0</span></div>
-          <div class="stat"><span class="lbl">Post-31.2% Tax</span><span class="val" id="p2NetPost">₹0</span></div>
-          <div class="stat"><span class="lbl">R-Multiple</span><span class="val" id="p2R">0.00R</span></div>
-          <div class="stat"><span class="lbl">SL / Risk ₹</span><span class="val" id="p2Sl">--</span></div>
-          <div class="stat"><span class="lbl">VWAP / Cost BE</span><span class="val" id="p2Vwap">--</span></div>
+          <div class="stat"><span class="lbl">Profit / loss now</span><span class="val" id="p2Gross">₹0</span></div>
+          <div class="stat"><span class="lbl">After charges</span><span class="val" id="p2NetPre">₹0</span></div>
+          <div class="stat"><span class="lbl">After charges &amp; tax</span><span class="val" id="p2NetPost">₹0</span></div>
+          <div class="stat"><span class="lbl">Gain vs risk (R)</span><span class="val" id="p2R">0.00R</span></div>
+          <div class="stat"><span class="lbl">Stop-loss price / money at risk</span><span class="val" id="p2Sl">--</span></div>
+          <div class="stat"><span class="lbl">Day average (VWAP) / break-even</span><span class="val" id="p2Vwap">--</span></div>
         </div>
 
-        <div class="p2-trail" id="p2TrailPrompt">Trailing SL: --</div>
+        <div class="p2-summary" id="p2Summary"></div>
+        <div class="p2-trail" id="p2TrailPrompt">Stop-loss advice: --</div>
         <div class="warn-stack" id="p2Warnings"></div>
 
         <div class="row">
-          <button class="btn buy" id="btnConfirmSl">Confirm Hard SL Open</button>
-          <button class="btn active" id="btnApplyTrail">Trail SL to Prompt</button>
-          <button class="btn warn" id="btnPartialFill">Sim Partial Fill (unFldSz=10)</button>
-          <button class="btn warn" id="btnScaleIn">Sim Scale-In (+25 qty)</button>
-          <button class="btn sell" id="btnExitTrade">Exit Trade &amp; Log Ledger</button>
+          <button class="btn buy hidden" id="btnConfirmSl" title="Tell the app your protective stop-loss order is open at Kotak (live trades only)">I confirmed the stop-loss at Kotak</button>
+          <button class="btn active" id="btnApplyTrail" title="Move the stop-loss to the level the system suggests">Move stop-loss as suggested</button>
+          <button class="btn sell" id="btnExitTrade" title="Close the position now and record it in the trade ledger">Exit trade now</button>
         </div>
       </div>
     </section>
@@ -376,10 +376,10 @@
     <!-- Dual-Head Triple-Barrier AI/ML Diagnostics -->
     <section class="panel collapsible" id="tbMlPanel" data-key="tb">
       <div class="panel-head">
-        <span>Intraday ML diagnostics</span>
+        <span>Intraday model: how reliable is it?</span>
         <div class="row">
           <span class="muted mono" id="tbMlMeta">--</span>
-          <button class="btn" id="btnRetrainTb">↻ Retrain Dual-Head ML</button>
+          <button class="btn" id="btnRetrainTb">↻ Retrain intraday model</button>
         </div>
       </div>
       <div id="tbMlBody" style="padding:8px 12px;font-size:11px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
@@ -388,17 +388,17 @@
     <!-- ITR-3 Speculative Ledger -->
     <section class="panel collapsible" data-key="ledger">
       <div class="panel-head">
-        <span>Trade ledger (ITR-3 speculative income)</span>
+        <span>Trade history (for ITR-3 speculative income)</span>
         <span class="muted mono" id="ledgerMeta">0 trades</span>
       </div>
       <div class="tbl-wrap">
         <table>
           <thead>
             <tr>
-              <th>FY</th><th>Date</th><th>Sym</th><th>Side</th><th class="num">Qty</th>
-              <th class="num">Entry</th><th class="num">Exit</th><th class="num">Gross</th>
-              <th class="num">Charges</th><th class="num">Pre-Tax</th><th class="num">Tax 31.2%</th>
-              <th class="num">In-Hand</th><th class="num">Turnover</th><th>Reason</th>
+              <th>FY</th><th>Date</th><th>Stock</th><th>Side</th><th class="num">Qty</th>
+              <th class="num">Entry</th><th class="num">Exit</th><th class="num">Profit/loss</th>
+              <th class="num">Charges</th><th class="num">After charges</th><th class="num">Tax (31.2%)</th>
+              <th class="num">Take-home</th><th class="num">Traded value</th><th>How it ended</th>
             </tr>
           </thead>
           <tbody id="ledgerBody"></tbody>
@@ -651,8 +651,14 @@
         $("p2R").textContent = `${p.r_multiple >= 0 ? "+" : ""}${Number(p.r_multiple).toFixed(2)}R`; $("p2R").className = `val ${cls(p.r_multiple)}`;
         $("p2Sl").textContent = `₹${p.sl_price} / ₹${Number(p.sl_risk_inr).toFixed(0)}`;
         $("p2Vwap").textContent = `₹${p.vwap} / ₹${p.cost_adjusted_be}`;
-        $("p2TrailPrompt").textContent = `Trailing SL: ${p.trailing_sl_prompt} (Active: ₹${p.active_trailing_sl})`;
-        $("btnConfirmSl").textContent = p.hard_sl_open ? "Hard SL Confirmed ✓" : "Confirm Hard SL Open";
+        const TRAIL = { "HOLD INITIAL SL": "keep the original stop-loss (no change needed)" };
+        $("p2TrailPrompt").textContent = `Stop-loss advice: ${TRAIL[p.trailing_sl_prompt] || p.trailing_sl_prompt} · current stop ₹${p.active_trailing_sl}`;
+        const live = p.mode === "LIVE", bs = (p.side === "BUY" ? "bought" : "sold short");
+        $("p2Summary").textContent = `${live ? "REAL-MONEY trade" : "Practice (paper) trade, no real money"}: ${bs} ${p.qty} ${p.symbol} at ₹${p.entry_price}. Stop-loss ₹${p.sl_price}, target ₹${p.target_price}. ` +
+          `${p.net_pre_tax_pnl >= 0 ? "Up" : "Down"} ₹${Math.abs(p.net_pre_tax_pnl).toFixed(0)} after charges so far.` +
+          (p.model_entry && p.model_entry.action === "NO_ENTRY" ? " Note: the model did not approve this entry." : "");
+        $("btnConfirmSl").classList.toggle("hidden", !live);
+        $("btnConfirmSl").textContent = p.hard_sl_open ? "Stop-loss confirmed ✓" : "I confirmed the stop-loss at Kotak";
         $("p2Warnings").innerHTML = (p.warnings || [])
           .map((w) => `<div class="alert-bar ${w.level}">${w.text}</div>`)
           .join("");
@@ -756,21 +762,26 @@
           const t20 = tbInfo.top20_er_oos || {};
           const bc = tbInfo.barrier_counts || {};
           const feats = (tbInfo.top_features || []).map(([k, v]) => `${k}: ${v}%`).join(" · ");
-          tbMeta.textContent = `${tbInfo.setup_mode || "EVENT"} · ${tbInfo.samples || 0} setups · ${tbInfo.sessions || 0} sessions · ${tbInfo.promotion_status || "RESEARCH_ONLY"}`;
-          tbBody.innerHTML = `
-            <div class="stat"><span class="lbl">Unfiltered OOS</span><span class="val ${uf.pf >= 1.0 ? "pos" : "neg"}">PF ${uf.pf ?? "--"} · ${uf.exp_r >= 0 ? "+" : ""}${uf.exp_r ?? "--"}R</span><span class="muted">n=${uf.trades ?? 0} · DD ${uf.max_dd_r ?? "--"}R</span></div>
-            <div class="stat"><span class="lbl">AI-Filtered OOS (thr ${tbInfo.best_filtered_threshold ?? "--"})</span><span class="val ${bf.pf >= 1.15 ? "pos" : "amb"}">PF ${bf.pf ?? "--"} · ${bf.exp_r >= 0 ? "+" : ""}${bf.exp_r ?? "--"}R</span><span class="muted">n=${bf.trades ?? 0} · WR ${bf.win_rate ?? "--"}% · DD ${bf.max_dd_r ?? "--"}R</span></div>
-            <div class="stat"><span class="lbl">Top-20% E[R] / AUC</span><span class="val">PF ${t20.pf ?? "--"} · AUC ${tbInfo.oos_auc ?? "--"}</span><span class="muted">MFE corr ${tbInfo.mfe_pred_corr ?? "--"} · Brier ${tbInfo.oos_brier ?? "--"}</span></div>
-            <div class="stat"><span class="lbl">Barriers &amp; Drivers</span><span class="muted" style="font-size:10px">TP=${bc.TP || 0} · SL=${bc.SL || 0} · EOD=${bc.HARD_FLAT || 0} · T=${bc.TIME || 0}</span><span class="muted" style="font-size:9.5px">${feats || "--"}</span></div>`;
+          const st = tbInfo.promotion_status || "RESEARCH_ONLY", auc = Number(tbInfo.oos_auc);
+          tbMeta.textContent = `${tbInfo.samples || 0} past setups over ${tbInfo.sessions || 0} sessions · ${st === "PASS" ? "APPROVED" : "NOT APPROVED"}`;
+          const sgnR = (v) => (v == null ? "--" : `${v >= 0 ? "+" : ""}${v}R`);
+          const tile = (lbl, val, cl, sub) => `<div class="stat"><span class="lbl">${lbl}</span><span class="val ${cl}">${val}</span><span class="muted">${sub}</span></div>`;
+          const verdict = st === "PASS" ? "The model passed its test on unseen data." : "Verdict: the intraday model has NOT proven itself on unseen data. Use its ideas for practice only; real-money entries stay blocked.";
+          tbBody.innerHTML = `<div class="p2-summary" style="grid-column:1/-1">${verdict} Results below come from past data the model never trained on. "R" means one unit of risk: +1R is a win equal to what you risked.</div>` +
+            tile("Plain rules, no AI filter", `Average ${sgnR(uf.exp_r)} per trade`, uf.exp_r >= 0 ? "pos" : "neg", `${uf.trades ?? 0} trades · worst losing streak ${uf.max_dd_r ?? "--"}R · profit factor ${uf.pf ?? "--"} (above 1 = profitable)`) +
+            tile(`With AI filter (min. score ${tbInfo.best_filtered_threshold ?? "--"})`, `Average ${sgnR(bf.exp_r)} per trade`, bf.exp_r >= 0 ? "pos" : "neg", `${bf.trades ?? 0} trades · won ${bf.win_rate ?? "--"}% · profit factor ${bf.pf ?? "--"}`) +
+            tile("How well the AI ranks trades", `Score ${isNaN(auc) ? "--" : auc.toFixed(3)}`, auc >= 0.58 ? "pos" : "amb", "0.50 is a coin flip, 0.60+ is useful. Below 0.55 it cannot reliably tell good trades from bad.") +
+            tile("How past trades ended", `${bc.TP || 0} hit target · ${bc.SL || 0} hit stop`, "", `${bc.HARD_FLAT || 0} closed at 15:00 · ${bc.TIME || 0} timed out. Main inputs: ${feats || "--"}`);
         } else {
           tbMeta.textContent = "Not trained";
-          tbBody.innerHTML = `<div class="muted">Click Retrain Dual-Head ML to train on data/market_data.duckdb.</div>`;
+          tbBody.innerHTML = `<div class="muted">Click "Retrain intraday model" to train on data/market_data.duckdb.</div>`;
         }
       }
 
       // Ledger
       const led = s.ledger || [];
       $("ledgerMeta").textContent = `${led.length} trades`;
+      const EXIT_WHY = { PAPER_SL: "Stop-loss hit (practice)", PAPER_TP: "Target hit (practice)", SL: "Stop-loss hit", TP: "Target hit", HARD_FLAT: "Closed at 15:00", MANUAL: "Closed by you", PAPER_MANUAL: "Closed by you (practice)", PAPER_HARD_FLAT: "Closed at 15:00 (practice)" };
       $("ledgerBody").innerHTML = led.length
         ? led.map((t) => `<tr>
             <td>${t.fy_label}</td><td>${t.trade_date}</td><td><strong>${t.symbol}</strong></td>
@@ -782,9 +793,9 @@
             <td class="num ${cls(t.net_pre_tax_pnl)}">${fmt(t.net_pre_tax_pnl)}</td>
             <td class="num amb">${fmt(t.est_tax_31_2)}</td>
             <td class="num ${cls(t.net_post_tax_pnl)}">${fmt(t.net_post_tax_pnl)}</td>
-            <td class="num">${fmt(t.abs_turnover)}</td><td class="muted">${t.exit_reason}</td>
+            <td class="num">${fmt(t.abs_turnover)}</td><td class="muted">${EXIT_WHY[t.exit_reason] || String(t.exit_reason || "").replace(/_/g, " ").toLowerCase()}</td>
           </tr>`).join("")
-        : `<tr><td colspan="14" class="muted">No closed trades recorded in SQLite speculative_ledger yet.</td></tr>`;
+        : `<tr><td colspan="14" class="muted">No closed trades yet.</td></tr>`;
     }
 
     window._togglePin = async (symbol) => {
@@ -807,8 +818,6 @@
         catch (e) { alert(e.message); }
       }
     });
-    $("btnPartialFill").addEventListener("click", () => api("/api/position/partial_fill", "POST", { unfld_sz: 10 }));
-    $("btnScaleIn").addEventListener("click", () => api("/api/position/scale", "POST", { extra_qty: 25 }));
     $("btnExitTrade").addEventListener("click", () => api("/api/position/live_exit", "POST"));
     $("btnGenBias").addEventListener("click", () => api("/api/premarket/generate", "POST", {}));
     $("btnRunBackfill").addEventListener("click", () => api("/api/market/backfill", "POST"));
@@ -824,7 +833,7 @@
         alert(e.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "↻ Retrain Dual-Head ML";
+        btn.textContent = "↻ Retrain intraday model";
       }
     });
     $("btnArmLive").addEventListener("click", async () => {
