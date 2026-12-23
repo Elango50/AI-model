@@ -1,0 +1,77 @@
+{
+ "signal_days": 2703,
+ "first": "2016-01-01",
+ "last": "2026-12-22",
+ "level_h5": {
+  "n": 491,
+  "IC": 0.055,
+  "t": 1.23,
+  "top_tercile_mean_%": 0.32,
+  "bottom_tercile_mean_%": 0.19,
+  "all_mean_%": 0.27,
+  "n_top": 87,
+  "n_bot": 259,
+  "holdout_2023+": {
+   "n": 194,
+   "IC": 0.042
+  },
+  "pre_2023": {
+   "n": 297,
+   "IC": 0.01
+  }
+ },
+ "change_h5": {
+  "n": 491,
+  "IC": 0.018,
+  "t": 0.39,
+  "top_tercile_mean_%": 0.44,
+  "bottom_tercile_mean_%": 0.17,
+  "all_mean_%": 0.27,
+  "n_top": 151,
+  "n_bot": 128,
+  "holdout_2023+": {
+   "n": 194,
+   "IC": 0.035
+  },
+  "pre_2023": {
+   "n": 297,
+   "IC": 0.014
+  }
+ },
+ "level_h20": {
+  "n": 122,
+  "IC": 0.055,
+  "t": 0.6,
+  "top_tercile_mean_%": -0.77,
+  "bottom_tercile_mean_%": 0.83,
+  "all_mean_%": 1.11,
+  "n_top": 10,
+  "n_bot": 45,
+  "holdout_2023+": {
+   "n": 47,
+   "IC": 0.07
+  },
+  "pre_2023": {
+   "n": 75,
+   "IC": 0.015
+  }
+ },
+ "change_h20": {
+  "n": 122,
+  "IC": 0.041,
+  "t": 0.45,
+  "top_tercile_mean_%": 1.65,
+  "bottom_tercile_mean_%": -0.16,
+  "all_mean_%": 1.11,
+  "n_top": 20,
+  "n_bot": 18,
+  "holdout_2023+": {
+   "n": 47,
+   "IC": 0.216
+  },
+  "pre_2023": {
+   "n": 75,
+   "IC": -0.035
+  }
+ }
+}

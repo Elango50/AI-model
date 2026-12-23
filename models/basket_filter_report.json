@@ -1,88 +1,88 @@
 {
  "basket": {
   "all": {
-   "cagr": 0.1303,
-   "sharpe": 0.8101,
-   "max_dd": -0.3947,
-   "total_ret": 2.1548
+   "cagr": 0.1275,
+   "sharpe": 0.792,
+   "max_dd": -0.4052,
+   "total_ret": 2.0831
   },
   "holdout_2023+": {
-   "cagr": 0.1452,
-   "sharpe": 1.0113,
-   "max_dd": -0.2153,
-   "total_ret": 0.695
+   "cagr": 0.1454,
+   "sharpe": 1.013,
+   "max_dd": -0.2152,
+   "total_ret": 0.6965
   },
   "pre_2023": {
-   "cagr": 0.1199,
-   "sharpe": 0.7068,
-   "max_dd": -0.3947,
-   "total_ret": 0.8613
+   "cagr": 0.1149,
+   "sharpe": 0.6791,
+   "max_dd": -0.4052,
+   "total_ret": 0.8173
   }
  },
  "basket+trend": {
   "all": {
-   "cagr": 0.051,
-   "sharpe": 0.478,
-   "max_dd": -0.3327,
-   "total_ret": 0.5948
+   "cagr": 0.0499,
+   "sharpe": 0.4668,
+   "max_dd": -0.3389,
+   "total_ret": 0.5786
   },
   "holdout_2023+": {
-   "cagr": 0.0867,
-   "sharpe": 0.8187,
-   "max_dd": -0.1986,
-   "total_ret": 0.3822
+   "cagr": 0.0869,
+   "sharpe": 0.8202,
+   "max_dd": -0.1985,
+   "total_ret": 0.383
   },
   "pre_2023": {
-   "cagr": 0.0264,
-   "sharpe": 0.2705,
-   "max_dd": -0.3327,
-   "total_ret": 0.1538
+   "cagr": 0.0244,
+   "sharpe": 0.2537,
+   "max_dd": -0.3389,
+   "total_ret": 0.1415
   }
  },
  "basket+vol": {
   "all": {
-   "cagr": 0.0774,
-   "sharpe": 0.6762,
-   "max_dd": -0.2582,
-   "total_ret": 1.0114
+   "cagr": 0.0749,
+   "sharpe": 0.6573,
+   "max_dd": -0.2656,
+   "total_ret": 0.9703
   },
   "holdout_2023+": {
-   "cagr": 0.0828,
-   "sharpe": 0.7383,
-   "max_dd": -0.1971,
-   "total_ret": 0.3628
+   "cagr": 0.0827,
+   "sharpe": 0.7376,
+   "max_dd": -0.1972,
+   "total_ret": 0.3624
   },
   "pre_2023": {
-   "cagr": 0.0736,
-   "sharpe": 0.6349,
-   "max_dd": -0.2582,
-   "total_ret": 0.4759
+   "cagr": 0.0695,
+   "sharpe": 0.6038,
+   "max_dd": -0.2656,
+   "total_ret": 0.4461
   }
  },
  "basket+trend+vol": {
   "all": {
-   "cagr": 0.0296,
-   "sharpe": 0.3405,
-   "max_dd": -0.2974,
-   "total_ret": 0.3143
+   "cagr": 0.0283,
+   "sharpe": 0.3281,
+   "max_dd": -0.3015,
+   "total_ret": 0.2997
   },
   "holdout_2023+": {
-   "cagr": 0.0593,
-   "sharpe": 0.6518,
-   "max_dd": -0.175,
-   "total_ret": 0.2514
+   "cagr": 0.0591,
+   "sharpe": 0.6501,
+   "max_dd": -0.1751,
+   "total_ret": 0.2506
   },
   "pre_2023": {
-   "cagr": 0.009,
-   "sharpe": 0.138,
-   "max_dd": -0.2974,
-   "total_ret": 0.0502
+   "cagr": 0.007,
+   "sharpe": 0.1195,
+   "max_dd": -0.3015,
+   "total_ret": 0.0392
   }
  },
  "index": {
   "all": {
    "cagr": 0.1087,
-   "sharpe": 0.7106,
+   "sharpe": 0.7103,
    "max_dd": -0.3844,
    "total_ret": 1.6327
   },
@@ -93,8 +93,8 @@
    "total_ret": 0.399
   },
   "pre_2023": {
-   "cagr": 0.1222,
-   "sharpe": 0.7135,
+   "cagr": 0.122,
+   "sharpe": 0.713,
    "max_dd": -0.3844,
    "total_ret": 0.8818
   }
@@ -102,7 +102,7 @@
  "index+trend": {
   "all": {
    "cagr": 0.0545,
-   "sharpe": 0.5372,
+   "sharpe": 0.537,
    "max_dd": -0.2074,
    "total_ret": 0.6451
   },
@@ -113,18 +113,18 @@
    "total_ret": 0.1929
   },
   "pre_2023": {
-   "cagr": 0.0604,
-   "sharpe": 0.5535,
+   "cagr": 0.0603,
+   "sharpe": 0.5531,
    "max_dd": -0.2047,
    "total_ret": 0.3791
   }
  },
  "index+vol": {
   "all": {
-   "cagr": 0.0767,
-   "sharpe": 0.6945,
+   "cagr": 0.0766,
+   "sharpe": 0.6944,
    "max_dd": -0.1974,
-   "total_ret": 0.9988
+   "total_ret": 0.9992
   },
   "holdout_2023+": {
    "cagr": 0.0538,
@@ -133,18 +133,18 @@
    "total_ret": 0.2263
   },
   "pre_2023": {
-   "cagr": 0.0932,
-   "sharpe": 0.8084,
+   "cagr": 0.0931,
+   "sharpe": 0.808,
    "max_dd": -0.1974,
-   "total_ret": 0.63
+   "total_ret": 0.6303
   }
  },
  "index+trend+vol": {
   "all": {
    "cagr": 0.0388,
-   "sharpe": 0.4537,
+   "sharpe": 0.4533,
    "max_dd": -0.1843,
-   "total_ret": 0.4295
+   "total_ret": 0.4293
   },
   "holdout_2023+": {
    "cagr": 0.0295,
@@ -153,27 +153,27 @@
    "total_ret": 0.1199
   },
   "pre_2023": {
-   "cagr": 0.0455,
-   "sharpe": 0.5052,
+   "cagr": 0.0454,
+   "sharpe": 0.5045,
    "max_dd": -0.1684,
-   "total_ret": 0.2764
+   "total_ret": 0.2763
   }
  },
  "placebo_trend_timing_basket": {
   "duty_cycle": 0.722,
-  "real_sharpe": 0.478,
-  "placebo_sharpe_mean": 0.464,
-  "placebo_sharpe_p95": 0.785,
-  "real_maxdd": -0.3327,
-  "placebo_maxdd_mean": -0.338,
-  "placebo_maxdd_p5": -0.497,
+  "real_sharpe": 0.4668,
+  "placebo_sharpe_mean": 0.465,
+  "placebo_sharpe_p95": 0.83,
+  "real_maxdd": -0.3389,
+  "placebo_maxdd_mean": -0.343,
+  "placebo_maxdd_p5": -0.508,
   "placebo_cagr_mean": 0.053
  },
  "basket_gross_of_costs": {
-  "cagr": 0.1309,
-  "sharpe": 0.8131,
-  "max_dd": -0.3941,
-  "total_ret": 2.1703
+  "cagr": 0.1281,
+  "sharpe": 0.7951,
+  "max_dd": -0.4047,
+  "total_ret": 2.0984
  },
  "meta": {
   "start": "2017-06-01",

@@ -13,7 +13,8 @@ Nothing is cleared for live money until a strategy passes the promotion gate AND
 | Analog engine (kNN similar situations), PIT, 2019-26 | rank IC 0.010; top decile = all members; no calibration | Similarity does not forecast direction. |
 | Stops/targets from past excursions (S6 in v2) | worse than holding 10 days (hold-out -0.30% vs +0.16%) | Exits only cap risk; they are not alpha. S6 is demoted to "risk cap". |
 | Market trend filter / vol targeting on equal-weight PIT basket | Sharpe 0.81 -> 0.48 / 0.68; timing = random (placebo 0.46) | No filter adds risk-adjusted return. Optional comfort setting only. |
-| Equal-weight PIT basket, always invested | 13.0% CAGR, Sharpe 0.81, DD -39% (basket still flattered: delisted names missing) | Best tested baseline. Everything must beat it. |
+| Equal-weight PIT basket, always invested (incl. delisted names from NSE bhavcopy) | 12.75% CAGR, Sharpe 0.79, DD -41% (merger consideration not modelled) | Best tested baseline. Everything must beat it. |
+| FII index-futures positioning (NSE participant OI, 2016-26) | best t = 1.2 over 4 variants | No predictive value found; keep out of decisions. |
 | SEBI studies | ~91-93% of retail derivatives traders lose | Base rate for discretionary trading is poor. |
 
 ## 2. Product definition (what this system is)
@@ -49,4 +50,5 @@ Data blocker resolved (365 days of Kotak 5m in `data/market_data.duckdb`); resul
 
 ## 7. Open items (owner / environment dependent)
 Kotak CNC/AMO + protective-stop smoke test with 1 share (checklist in `docs/RUNBOOK.md`); static-IP and SEBI retail-algo rule check for the broker;
-FII/DII and results-quality data; keyring for secrets; CI run on GitHub (workflow exists); point-in-time OHLC for delisted names.
+cash-market FII/DII flows (JS-rendered, no static file); results-quality data. Owner decisions: smoke test after the base app is done; secrets stay in `.env`; no CI/CD (workflow removed).
+Data crawls (static public files, no API): `feeds/nse_bhavcopy.py` (point-in-time prices incl. delisted names), `feeds/nse_participants.py` (FII/DII/Pro/Client F&O positions).

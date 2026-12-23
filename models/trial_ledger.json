@@ -7,6 +7,7 @@
  "intraday_stop_target_grid": 12,
  "intraday_tb_ml": 6,
  "ma_stack_retest": 12,
+ "participant_flow": 4,
  "pit_momentum": 3,
  "portfolio_v2": 12,
  "swing_tournament": 62,
